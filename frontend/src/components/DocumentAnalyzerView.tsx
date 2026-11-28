@@ -222,7 +222,7 @@ export function DocumentAnalyzerView({
                 {formatDeadlineLabel(activeTender.deadlineDate)} ({activeTender.deadlineDate})
               </span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{activeTender.pageCount} pages</span>
+              <span className="tabular-nums">{activeTender.pageCount ?? '—'} pages</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
                 {stats.compliantCount} compliant, {stats.pendingCount} pending,{' '}
@@ -369,7 +369,8 @@ export function DocumentAnalyzerView({
                         >
                           <div className="flex items-center justify-between gap-2 mb-1.5">
                             <span className="text-[11px] font-mono font-semibold text-[#475569] tabular-nums">
-                              {clause.clauseRef} · Page {clause.pageNumber}
+                              {clause.clauseRef} ·{' '}
+                              {clause.pageNumber === null ? 'No page ref' : `Page ${clause.pageNumber}`}
                             </span>
                             {linkedReq && (
                               <button
@@ -512,9 +513,9 @@ export function DocumentAnalyzerView({
                           <span aria-hidden="true">·</span>
                           <span>{req.category}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">p. {req.pageNumber}</span>
+                          <span className="tabular-nums">{req.pageNumber === null ? 'p. n/a' : `p. ${req.pageNumber}`}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{req.confidence}% match</span>
+                          <span className="tabular-nums">{req.confidence === null ? 'Not scored' : `${req.confidence}% match`}</span>
                         </div>
                         <div className="text-[14px] font-semibold text-[#0F172A] mt-1 leading-snug">
                           {req.title}
@@ -627,7 +628,7 @@ export function DocumentAnalyzerView({
                                 className="inline-flex items-center gap-1 text-[12px] font-medium text-[#475569] hover:text-[#0F172A] whitespace-nowrap"
                               >
                                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                                <span>Cite p. {req.pageNumber}</span>
+                                <span>{req.pageNumber === null ? 'Cite source' : `Cite p. ${req.pageNumber}`}</span>
                               </button>
                             </div>
                           </div>

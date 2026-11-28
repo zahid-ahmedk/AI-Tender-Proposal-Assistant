@@ -29,7 +29,7 @@ export function AnswerLibraryView({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<RequirementCategory>('Security');
   const [tagsText, setTagsText] = useState('');
-  const [ownerId, setOwnerId] = useState(teamMembers[0]?.id ?? 'tm-sarah');
+  const [ownerId, setOwnerId] = useState(teamMembers[0]?.id ?? 'tm-owner');
   const [body, setBody] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'title' | 'category' | 'body', string>>>({});
 

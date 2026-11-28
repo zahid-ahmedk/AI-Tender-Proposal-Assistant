@@ -308,7 +308,7 @@ export function OverviewView({
                             <span aria-hidden="true">·</span>
                             <span className="font-mono text-[11px]">{tender.refNumber}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{tender.pageCount} pp</span>
+                            <span className="tabular-nums">{tender.pageCount ?? '—'} pp</span>
                           </div>
                         </button>
                       </td>
@@ -317,7 +317,9 @@ export function OverviewView({
                           {formatCurrencyFull(tender.contractValue)}
                         </div>
                         <div className="text-[11px] text-[#64748B] tabular-nums">
-                          {tender.winProbability}% win prob
+                          {tender.winProbability === null
+                            ? 'Win prob. not estimated'
+                            : `${tender.winProbability}% win prob`}
                         </div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
@@ -406,7 +408,8 @@ export function OverviewView({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-mono font-medium text-[#475569]">
-                          {requirement.clauseRef} · p. {requirement.pageNumber}
+                          {requirement.clauseRef} ·{' '}
+                          {requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}
                         </span>
                         <RiskSeverityBadge severity={requirement.riskSeverity} />
                       </div>

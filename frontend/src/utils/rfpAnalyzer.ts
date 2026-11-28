@@ -7,6 +7,7 @@ import type {
   RequirementItem,
   RiskDetectionRule,
   RiskSeverity,
+  SourceBlock,
   TenderRecord,
   UploadRfpInput,
 } from '../types/tender';
@@ -160,9 +161,11 @@ export function evaluateClauseRisk(
   }
 
   return {
+    // No rule matched. That is NOT evidence of compliance: only a human (or, later,
+    // an evidence-backed backend assessment) may mark a requirement compliant.
     severity: 'Low',
-    status: 'compliant',
-    riskNote: 'Standard operational requirement aligned with baseline enterprise capabilities.',
+    status: 'pending',
+    riskNote: 'No risk rule matched. Not yet assessed: needs human review against supporting evidence.',
   };
 }
 
@@ -176,24 +179,13 @@ function deriveClauseTitle(text: string, fallbackIndex: number): string {
   return words.length < firstSentence.length ? `${words}...` : words;
 }
 
-function defaultOwnerForCategory(category: RequirementCategory): string {
-  switch (category) {
-    case 'Legal':
-      return 'tm-elena';
-    case 'Security':
-      return 'tm-marcus';
-    case 'Commercial':
-      return 'tm-priya';
-    case 'Technical':
-    default:
-      return 'tm-david';
-  }
-}
+/** Matches TEAM_MEMBERS. Replace with real assignment once the backend owns users. */
+const DEFAULT_OWNER_ID = 'tm-owner';
 
 export function analyzeRfpText(
   input: UploadRfpInput,
   rules: RiskDetectionRule[],
-  nowIsoDate = '2026-11-25'
+  nowIsoDate = new Date().toISOString().slice(0, 10)
 ): TenderRecord {
   const tenderId = `tnd-${Date.now().toString(36)}`;
   const refNumber = `RFP-${nowIsoDate.slice(0, 4)}-${Math.floor(1000 + (input.title.length * 137) % 8999)}`;
@@ -205,8 +197,16 @@ export function analyzeRfpText(
     .map((b) => b.trim())
     .filter((b) => b.length > 0);
 
-  const blocks =
-    rawBlocks.length > 0 ? rawBlocks : [input.rawText.trim()];
+  // Prefer the parser's page-aware blocks; fall back to text-only blocks with no page.
+  const sourceBlocks: SourceBlock[] =
+    input.blocks && input.blocks.length > 0
+      ? input.blocks
+          .map((b) => ({ text: b.text.trim(), page: b.page }))
+          .filter((b) => b.text.length > 0)
+      : (rawBlocks.length > 0 ? rawBlocks : [input.rawText.trim()]).map((text) => ({
+          text,
+          page: null,
+        }));
 
   const sectionMap = new Map<
     RequirementCategory,
@@ -222,7 +222,7 @@ export function analyzeRfpText(
 
   const requirements: RequirementItem[] = [];
 
-  blocks.forEach((block, index) => {
+  sourceBlocks.forEach(({ text: block, page: pageNumber }, index) => {
     const category = classifyClauseCategory(block);
     const sectionMeta =
       sectionOrder.find((s) => s.category === category) || sectionOrder[0];
@@ -240,13 +240,10 @@ export function analyzeRfpText(
     const clauseNum = sectionBucket.clauses.length + 1;
     const secIndex = sectionOrder.findIndex((s) => s.category === category) + 1;
     const clauseRef = `REQ-${secIndex}.${clauseNum}`;
-    const pageNumber = 4 + index * 3;
     const reqId = `${tenderId}-req-${index + 1}`;
     const clauseId = `${tenderId}-cl-${index + 1}`;
 
     const riskEval = evaluateClauseRisk(block, rules);
-    const confidence =
-      riskEval.severity === 'High' ? 96 : riskEval.severity === 'Medium' ? 92 : 95;
 
     sectionBucket.clauses.push({
       id: clauseId,
@@ -268,13 +265,10 @@ export function analyzeRfpText(
       status: riskEval.status,
       riskSeverity: riskEval.severity,
       riskNote: riskEval.riskNote,
-      confidence,
-      ownerId: defaultOwnerForCategory(category),
-      draftResponse:
-        riskEval.status === 'compliant'
-          ? 'Confirmed compliant. Standard enterprise delivery controls and documentation satisfy this clause in full.'
-          : '',
-      responseApproved: riskEval.status === 'compliant',
+      confidence: null, // keyword rules are not a model score; never fabricate one
+      ownerId: DEFAULT_OWNER_ID,
+      draftResponse: '',
+      responseApproved: false,
       sourceQuote: block,
     });
   });
@@ -283,20 +277,26 @@ export function analyzeRfpText(
     .filter((s) => sectionMap.has(s.category))
     .map((s) => {
       const bucket = sectionMap.get(s.category)!;
-      const pages = bucket.clauses.map((c) => c.pageNumber);
-      const minPage = Math.min(...pages);
-      const maxPage = Math.max(...pages);
+      const pages = bucket.clauses
+        .map((c) => c.pageNumber)
+        .filter((n): n is number => n !== null);
+      const minPage = pages.length ? Math.min(...pages) : null;
+      const maxPage = pages.length ? Math.max(...pages) : null;
       return {
         id: `${tenderId}-sec-${s.category.toLowerCase()}`,
         code: bucket.code,
         title: bucket.title,
-        pageRange: minPage === maxPage ? `p. ${minPage}` : `pp. ${minPage}–${maxPage}`,
+        pageRange:
+          minPage === null
+            ? 'n/a'
+            : minPage === maxPage
+              ? `p. ${minPage}`
+              : `pp. ${minPage}–${maxPage}`,
         clauses: bucket.clauses,
       };
     });
 
   const highRiskCount = requirements.filter((r) => r.status === 'high_risk').length;
-  const estimatedPages = Math.max(18, blocks.length * 6);
 
   return {
     id: tenderId,
@@ -307,10 +307,10 @@ export function analyzeRfpText(
     contractValue: parsedValue,
     currency: 'USD',
     deadlineDate: input.deadlineDate,
-    pageCount: estimatedPages,
+    pageCount: input.pageCount ?? null,
     uploadedAt: nowIsoDate,
-    leadOwnerId: 'tm-sarah',
-    winProbability: highRiskCount > 1 ? 58 : 74,
+    leadOwnerId: DEFAULT_OWNER_ID,
+    winProbability: null,
     executiveSummary: `Extracted ${requirements.length} actionable clauses across ${sections.length} procurement domains with ${highRiskCount} high-risk legal/compliance flags requiring immediate review.`,
     sections,
     requirements,

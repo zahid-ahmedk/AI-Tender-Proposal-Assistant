@@ -22,7 +22,8 @@ import {
   sheetsToBlocks,
   validateTenderFile,
 } from './documentParser';
-import { INITIAL_RISK_RULES, INITIAL_TENDERS } from '../data/seedData';
+import { INITIAL_RISK_RULES } from '../data/seedData';
+import type { ComplianceStatus, RequirementItem, TenderRecord } from '../types/tender';
 
 test('validateUploadForm rejects empty fields with clear field-level messages', () => {
   const result = validateUploadForm({
@@ -103,7 +104,8 @@ test('evaluateClauseRisk respects enabled and disabled risk rules', () => {
     disabledRules
   );
   assert.equal(withoutRules.severity, 'Low');
-  assert.equal(withoutRules.status, 'compliant');
+  // No rule match is NOT proof of compliance: it must wait for human review.
+  assert.equal(withoutRules.status, 'pending');
 });
 
 test('analyzeRfpText parses multi-paragraph RFP into structured sections and requirements', () => {
@@ -136,9 +138,118 @@ test('analyzeRfpText parses multi-paragraph RFP into structured sections and req
   );
 });
 
+const TRACE_INPUT = {
+  title: 'Traceability Check Tender',
+  issuingAuthority: 'Test Authority',
+  sector: 'Construction',
+  contractValue: '100000',
+  deadlineDate: '2026-12-20',
+  sourceFiles: ['rfp.pdf'],
+  rawText: 'Clause one text here.\n\nClause two text here.',
+};
+
+test('analyzeRfpText uses real source pages and never fabricates page numbers', () => {
+  const withPages = analyzeRfpText(
+    {
+      ...TRACE_INPUT,
+      blocks: [
+        { text: 'The contractor must provide ISO 9001 certification.', page: 7 },
+        { text: 'Delivery must be completed within 12 months.', page: 12 },
+      ],
+      pageCount: 30,
+    },
+    INITIAL_RISK_RULES,
+    '2026-11-25'
+  );
+  assert.deepEqual(
+    withPages.requirements.map((r) => r.pageNumber),
+    [7, 12]
+  );
+  assert.equal(withPages.pageCount, 30);
+
+  const noPages = analyzeRfpText(TRACE_INPUT, INITIAL_RISK_RULES, '2026-11-25');
+  assert.ok(noPages.requirements.every((r) => r.pageNumber === null));
+  assert.equal(noPages.pageCount, null);
+});
+
+test('analyzeRfpText does not invent confidence, win probability or approvals', () => {
+  const tender = analyzeRfpText(
+    {
+      ...TRACE_INPUT,
+      rawText: 'The supplier shall provide standard monthly status reports.',
+    },
+    INITIAL_RISK_RULES,
+    '2026-11-25'
+  );
+  const req = tender.requirements[0];
+  assert.equal(req.confidence, null);
+  assert.equal(req.status, 'pending');
+  assert.equal(req.responseApproved, false);
+  assert.equal(req.draftResponse, '');
+  assert.equal(tender.winProbability, null);
+});
+
+// Self-contained fixtures: the app ships with no seed tenders.
+function makeReq(
+  tenderId: string,
+  n: number,
+  status: ComplianceStatus
+): RequirementItem {
+  return {
+    id: `${tenderId}-req-${n}`,
+    tenderId,
+    clauseRef: `REQ-1.${n}`,
+    sectionId: `${tenderId}-sec-technical`,
+    pageNumber: n,
+    title: `Requirement ${n}`,
+    summary: `Summary ${n}`,
+    category: 'Technical',
+    status,
+    riskSeverity: status === 'high_risk' ? 'High' : 'Low',
+    riskNote: '',
+    confidence: null,
+    ownerId: 'tm-owner',
+    draftResponse: '',
+    responseApproved: false,
+    sourceQuote: `Quote ${n}`,
+  };
+}
+
+function makeTender(
+  id: string,
+  deadlineDate: string,
+  contractValue: number,
+  statuses: ComplianceStatus[]
+): TenderRecord {
+  return {
+    id,
+    refNumber: `RFP-${id}`,
+    title: `Tender ${id}`,
+    issuingAuthority: 'Test Authority',
+    sector: 'Construction',
+    contractValue,
+    currency: 'USD',
+    deadlineDate,
+    pageCount: null,
+    uploadedAt: '2026-11-01',
+    leadOwnerId: 'tm-owner',
+    winProbability: 50,
+    executiveSummary: '',
+    sections: [],
+    requirements: statuses.map((st, i) => makeReq(id, i + 1, st)),
+  };
+}
+
+const FIXTURE_TENDERS: TenderRecord[] = [
+  makeTender('a', '2026-11-29', 5_000_000, [
+    'compliant', 'compliant', 'compliant', 'pending', 'pending', 'high_risk', 'high_risk',
+  ]),
+  makeTender('b', '2026-12-01', 4_100_000, ['compliant', 'high_risk']),
+  makeTender('c', '2026-12-30', 5_000_000, ['compliant']),
+];
+
 test('getTenderStats and calculatePortfolioMetrics compute exact compliance and deadlines', () => {
-  const nhs = INITIAL_TENDERS[0];
-  const stats = getTenderStats(nhs);
+  const stats = getTenderStats(FIXTURE_TENDERS[0]);
   assert.equal(stats.totalRequirements, 7);
   assert.equal(stats.compliantCount, 3);
   assert.equal(stats.pendingCount, 2);
@@ -147,10 +258,10 @@ test('getTenderStats and calculatePortfolioMetrics compute exact compliance and 
   // (3 * 1.0 + 2 * 0.45) / 7 = 3.9 / 7 = 55.7% -> 56%
   assert.equal(stats.complianceScore, 56);
 
-  const portfolio = calculatePortfolioMetrics(INITIAL_TENDERS, '2026-11-25');
-  assert.equal(portfolio.activeTendersCount, 5);
+  const portfolio = calculatePortfolioMetrics(FIXTURE_TENDERS, '2026-11-25');
+  assert.equal(portfolio.activeTendersCount, 3);
   assert.equal(portfolio.deadlinesWithin7Days, 2); // Nov 29 & Dec 1
-  assert.equal(portfolio.totalHighRiskFlags, 3); // 2 NHS + 1 EuroGrid
+  assert.equal(portfolio.totalHighRiskFlags, 3); // 2 in tender A + 1 in tender B
   assert.equal(formatCurrencyCompact(portfolio.totalPipelineValue), '$14.10M');
   assert.equal(getDaysRemaining('2026-11-29', '2026-11-25'), 4);
   assert.equal(formatDeadlineLabel('2026-11-29', '2026-11-25'), '4 days left');
@@ -163,7 +274,7 @@ test('buildComplianceMatrixCsv properly escapes commas and quotes', () => {
       tenderTitle: 'NHS Digital, Cloud Platform',
       ownerName: 'Elena Rostova',
       requirement: {
-        ...INITIAL_TENDERS[0].requirements[0],
+        ...makeReq('a', 1, 'compliant'),
         draftResponse: 'Confirmed "compliant", zero exceptions.',
       },
     },

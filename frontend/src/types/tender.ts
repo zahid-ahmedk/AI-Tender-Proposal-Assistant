@@ -28,7 +28,8 @@ export type TenderStage =
 export interface DocumentClause {
   id: string;
   clauseRef: string;
-  pageNumber: number;
+  /** Real page from the source PDF; null when the source has no pages (DOCX/XLSX). */
+  pageNumber: number | null;
   paragraphText: string;
   requirementId?: string;
 }
@@ -46,14 +47,15 @@ export interface RequirementItem {
   tenderId: string;
   clauseRef: string;
   sectionId: string;
-  pageNumber: number;
+  pageNumber: number | null;
   title: string;
   summary: string;
   category: RequirementCategory;
   status: ComplianceStatus;
   riskSeverity: RiskSeverity;
   riskNote: string;
-  confidence: number;
+  /** Model confidence 0-100. null = not scored (no model has assessed this yet). */
+  confidence: number | null;
   ownerId: string;
   draftResponse: string;
   responseApproved: boolean;
@@ -69,10 +71,11 @@ export interface TenderRecord {
   contractValue: number;
   currency: string;
   deadlineDate: string; // ISO YYYY-MM-DD
-  pageCount: number;
+  pageCount: number | null;
   uploadedAt: string;
   leadOwnerId: string;
-  winProbability: number;
+  /** null = not estimated. Never invent a value. */
+  winProbability: number | null;
   executiveSummary: string;
   sections: DocumentSection[];
   requirements: RequirementItem[];
@@ -108,6 +111,12 @@ export interface TeamMember {
   email: string;
 }
 
+/** One extracted paragraph/row with its real source location. */
+export interface SourceBlock {
+  text: string;
+  page: number | null;
+}
+
 export interface UploadRfpInput {
   title: string;
   issuingAuthority: string;
@@ -118,6 +127,10 @@ export interface UploadRfpInput {
   sourceFiles: string[];
   /** Text extracted from all source files, clauses separated by blank lines. */
   rawText: string;
+  /** Page-aware blocks from the parser. Preferred over rawText when present. */
+  blocks?: SourceBlock[];
+  /** Total pages when every source file reports a page count. */
+  pageCount?: number | null;
 }
 
 export interface FormValidationResult<T extends string = string> {

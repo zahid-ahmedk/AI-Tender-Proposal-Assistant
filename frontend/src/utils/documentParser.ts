@@ -13,8 +13,12 @@ export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.join(',');
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
 export const MAX_FILES_PER_PACKAGE = 10;
 
+import type { SourceBlock } from '../types/tender';
+
 export interface ParsedTenderFile {
   text: string;
+  /** Paragraph-level blocks carrying the real source page (PDF) or null. */
+  blocks: SourceBlock[];
   /** Only known for PDFs. */
   pageCount?: number;
 }
@@ -134,15 +138,19 @@ async function extractPdf(file: File): Promise<ParsedTenderFile> {
   const pdf = await loadingTask.promise;
   try {
     const paragraphs: string[] = [];
+    const blocks: SourceBlock[] = [];
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
       const content = await page.getTextContent();
       const items = content.items.filter(
         (item): item is typeof item & PdfTextItem => 'str' in item && 'transform' in item
       );
-      paragraphs.push(...pdfItemsToParagraphs(items));
+      for (const para of pdfItemsToParagraphs(items)) {
+        paragraphs.push(para);
+        blocks.push({ text: para, page: pageNum });
+      }
     }
-    return { text: paragraphs.join('\n\n'), pageCount: pdf.numPages };
+    return { text: paragraphs.join('\n\n'), blocks, pageCount: pdf.numPages };
   } finally {
     await loadingTask.destroy();
   }
@@ -155,7 +163,12 @@ async function extractDocx(file: File): Promise<ParsedTenderFile> {
   const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
   // mammoth separates paragraphs with a blank line already; normalise anyway.
   const text = result.value.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text };
+  const blocks = text
+    .split(/\n{2,}/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => ({ text: t, page: null }));
+  return { text, blocks };
 }
 
 /* ------------------------------ XLSX ----------------------------- */
@@ -189,7 +202,11 @@ export function sheetsToBlocks(
 async function extractXlsx(file: File): Promise<ParsedTenderFile> {
   const { default: readExcelFile } = await import('read-excel-file/browser');
   const sheets = await readExcelFile(file);
-  return { text: sheetsToBlocks(sheets).join('\n\n') };
+  const rows = sheetsToBlocks(sheets);
+  return {
+    text: rows.join('\n\n'),
+    blocks: rows.map((t) => ({ text: t, page: null })),
+  };
 }
 
 /* ----------------------------- Public ---------------------------- */

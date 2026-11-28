@@ -9,7 +9,7 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import type { UploadRfpInput } from '../types/tender';
+import type { SourceBlock, UploadRfpInput } from '../types/tender';
 import { validateUploadForm, type UploadField } from '../utils/rfpAnalyzer';
 import {
   ACCEPT_ATTRIBUTE,
@@ -28,6 +28,7 @@ interface PackageFile {
   size: number;
   status: FileStatus;
   text: string;
+  blocks: SourceBlock[];
   pageCount?: number;
   error?: string;
 }
@@ -98,6 +99,7 @@ export function UploadRfpModal({
           size: file.size,
           status: problem ? 'error' : 'parsing',
           text: '',
+          blocks: [],
           error: problem ?? undefined,
         },
       };
@@ -128,6 +130,7 @@ export function UploadRfpModal({
           patchFile(entry.id, {
             status: 'ready',
             text: parsed.text,
+            blocks: parsed.blocks,
             pageCount: parsed.pageCount,
           });
         } catch (err) {
@@ -162,6 +165,12 @@ export function UploadRfpModal({
       ...form,
       sourceFiles: readyFiles.map((f) => f.name),
       rawText: readyFiles.map((f) => f.text).join('\n\n'),
+      blocks: readyFiles.flatMap((f) => f.blocks),
+      // Only report a total when every file knows its own page count.
+      pageCount:
+        readyFiles.length > 0 && readyFiles.every((f) => typeof f.pageCount === 'number')
+          ? readyFiles.reduce((sum, f) => sum + (f.pageCount ?? 0), 0)
+          : null,
     };
 
     const result = validateUploadForm(payload);

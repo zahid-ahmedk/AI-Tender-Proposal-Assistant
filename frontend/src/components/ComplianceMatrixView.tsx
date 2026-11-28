@@ -392,7 +392,7 @@ export function ComplianceMatrixView({
                           <span aria-hidden="true">·</span>
                           <span className="truncate max-w-[210px]">{tender.title}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">p. {requirement.pageNumber}</span>
+                          <span className="tabular-nums">{requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-[12px] font-medium text-[#475569] whitespace-nowrap">
@@ -432,7 +432,7 @@ export function ComplianceMatrixView({
                         {ownerName}
                       </td>
                       <td className="py-3 px-3 text-right text-[12px] font-medium text-[#0F172A] tabular-nums whitespace-nowrap">
-                        {requirement.confidence}%
+                        {requirement.confidence === null ? '—' : `${requirement.confidence}%`}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button

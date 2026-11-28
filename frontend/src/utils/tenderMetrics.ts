@@ -118,7 +118,9 @@ export function calculatePortfolioMetrics(
   for (const tender of tenders) {
     const stats = getTenderStats(tender);
     totalPipelineValue += tender.contractValue;
-    weightedPipelineValue += tender.contractValue * (tender.winProbability / 100);
+    if (tender.winProbability !== null) {
+      weightedPipelineValue += tender.contractValue * (tender.winProbability / 100);
+    }
     complianceSum += stats.complianceScore;
     totalHighRiskFlags += stats.highRiskCount;
     totalRequirementsCount += stats.totalRequirements;
@@ -209,13 +211,13 @@ export function buildComplianceMatrixCsv(
         row.refNumber,
         row.tenderTitle,
         r.clauseRef,
-        r.pageNumber,
+        r.pageNumber ?? '',
         r.category,
         r.title,
         r.status,
         r.riskSeverity,
         row.ownerName,
-        r.confidence,
+        r.confidence ?? '',
         r.responseApproved ? 'Yes' : 'No',
         r.draftResponse,
       ]

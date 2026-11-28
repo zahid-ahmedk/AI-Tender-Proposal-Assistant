@@ -29,7 +29,7 @@ import { TeamRulesView } from './components/TeamRulesView';
 import { UploadRfpModal } from './components/UploadRfpModal';
 
 const STORAGE_KEYS = {
-  tenders: 'tenderiq_tenders_v2',
+  tenders: 'tenderiq_tenders_v3',
   library: 'tenderiq_library_v2',
   rules: 'tenderiq_rules_v3',
 };
