@@ -55,6 +55,28 @@
   background-color: #94a3b8;
 }
 
+/* Login page animations (all disabled by the reduced-motion rule below) */
+@keyframes tiq-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tiq-pop-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes tiq-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes tiq-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(14px, -10px) scale(1.06); }
+}
+.tiq-fade-up { animation: tiq-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0s); }
+.tiq-pop-in { animation: tiq-pop-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0s); }
+.tiq-float { animation: tiq-float 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.tiq-drift { animation: tiq-drift 14s ease-in-out infinite; animation-delay: var(--d, 0s); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

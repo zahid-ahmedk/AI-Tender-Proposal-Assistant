@@ -41,9 +41,9 @@ interface UploadRfpModalProps {
 const INITIAL_FORM: UploadRfpInput = {
   title: '',
   issuingAuthority: '',
-  sector: 'Enterprise Software',
+  sector: '',
   contractValue: '',
-  deadlineDate: '2026-12-18',
+  deadlineDate: '',
   sourceFiles: [],
   rawText: '',
 };
@@ -211,9 +211,6 @@ export function UploadRfpModal({
             >
               Upload &amp; Analyze Tender Package
             </h2>
-            <p className="text-[12px] text-[#64748B] mt-0.5">
-              Upload the complete tender package (PDF, DOCX, XLSX) to extract requirements, compliance classifications, and legal risk flags automatically.
-            </p>
           </div>
           <button
             type="button"
@@ -244,7 +241,6 @@ export function UploadRfpModal({
                 type="text"
                 value={form.title}
                 onChange={(e) => updateField('title', e.target.value)}
-                placeholder="e.g. Regional Transit Telemetry Cloud"
                 className="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
               {errors.title && (
@@ -264,7 +260,6 @@ export function UploadRfpModal({
                 type="text"
                 value={form.issuingAuthority}
                 onChange={(e) => updateField('issuingAuthority', e.target.value)}
-                placeholder="e.g. Metro Transit Authority"
                 className="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
               {errors.issuingAuthority && (
@@ -290,7 +285,6 @@ export function UploadRfpModal({
                 step="1000"
                 value={form.contractValue}
                 onChange={(e) => updateField('contractValue', e.target.value)}
-                placeholder="2450000"
                 className="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] tabular-nums placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
               {errors.contractValue && (
@@ -333,7 +327,6 @@ export function UploadRfpModal({
                 type="text"
                 value={form.sector}
                 onChange={(e) => updateField('sector', e.target.value)}
-                placeholder="e.g. Healthcare"
                 className="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
             </div>
@@ -379,9 +372,6 @@ export function UploadRfpModal({
                 >
                   browse
                 </button>
-              </p>
-              <p className="text-[12px] text-[#64748B]">
-                RFP document, terms &amp; conditions, pricing schedules, questionnaires · up to 25 MB each
               </p>
               <input
                 ref={fileInputRef}
