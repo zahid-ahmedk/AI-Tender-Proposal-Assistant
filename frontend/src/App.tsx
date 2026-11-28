@@ -14,7 +14,7 @@ import {
   INITIAL_TENDERS,
   TEAM_MEMBERS,
 } from './data/seedData';
-import { analyzeRfpText, evaluateClauseRisk } from './utils/rfpAnalyzer';
+import { analyzeRfpText, rescanRequirement } from './utils/rfpAnalyzer';
 import {
   buildComplianceMatrixCsv,
   calculatePortfolioMetrics,
@@ -123,7 +123,9 @@ export default function App() {
         return {
           ...tender,
           requirements: tender.requirements.map((req) =>
-            req.id === reqId ? { ...req, ...patch } : req
+            req.id === reqId
+              ? { ...req, ...patch, ...(patch.status !== undefined ? { statusSetByHuman: true } : {}) }
+              : req
           ),
         };
       })
@@ -144,7 +146,11 @@ export default function App() {
           if (cleanPatch.responseApproved === undefined) {
             delete cleanPatch.responseApproved;
           }
-          return { ...req, ...cleanPatch };
+          return {
+            ...req,
+            ...cleanPatch,
+            ...(cleanPatch.status !== undefined ? { statusSetByHuman: true } : {}),
+          };
         }),
       }))
     );
@@ -160,16 +166,7 @@ export default function App() {
 
   const rescanTenderById = (tender: TenderRecord): TenderRecord => ({
     ...tender,
-    requirements: tender.requirements.map((req) => {
-      if (req.responseApproved && req.status === 'compliant') return req;
-      const evaluated = evaluateClauseRisk(req.sourceQuote || req.summary, riskRules);
-      return {
-        ...req,
-        status: evaluated.status,
-        riskSeverity: evaluated.severity,
-        riskNote: evaluated.riskNote,
-      };
-    }),
+    requirements: tender.requirements.map((req) => rescanRequirement(req, riskRules)),
   });
 
   const handleRescanTender = (tenderId: string) => {

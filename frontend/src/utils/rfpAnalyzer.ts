@@ -169,9 +169,42 @@ export function evaluateClauseRisk(
   };
 }
 
+/**
+ * Returns the clause number the document itself uses ("Section 2.1", "4.2.1"), or null.
+ * Bare numbers need at least one dot so quantities like "10 days" are not mistaken for clauses.
+ */
+export function extractClauseRef(text: string): string | null {
+  const labelled = text.match(/^(Section|Clause|Article)\s+(\d+(?:\.\d+)*)(?=[\s.:)\-]|$)/i);
+  if (labelled) {
+    const label = labelled[1][0].toUpperCase() + labelled[1].slice(1).toLowerCase();
+    return `${label} ${labelled[2]}`;
+  }
+  const bare = text.match(/^(\d+(?:\.\d+)+)(?=[\s.:)\-]|$)/);
+  return bare ? bare[1] : null;
+}
+
+/**
+ * Re-evaluates a requirement against the current risk rules, but never overwrites a
+ * status a person set or an approved compliant response.
+ */
+export function rescanRequirement(
+  req: RequirementItem,
+  rules: RiskDetectionRule[]
+): RequirementItem {
+  if (req.statusSetByHuman) return req;
+  if (req.responseApproved && req.status === 'compliant') return req;
+  const evaluated = evaluateClauseRisk(req.sourceQuote || req.summary, rules);
+  return {
+    ...req,
+    status: evaluated.status,
+    riskSeverity: evaluated.severity,
+    riskNote: evaluated.riskNote,
+  };
+}
+
 function deriveClauseTitle(text: string, fallbackIndex: number): string {
   const cleaned = text
-    .replace(/^(?:section\s+)?\d+(?:\.\d+)*\.?\s*[-:]?\s*/i, '')
+    .replace(/^(?:(?:section|clause|article)\s+)?\d+(?:\.\d+)*\.?\s*[-:]?\s*/i, '')
     .trim();
   const firstSentence = cleaned.split(/[.!?](?:\s|$)/)[0] || cleaned;
   const words = firstSentence.split(/\s+/).slice(0, 9).join(' ');
@@ -221,6 +254,7 @@ export function analyzeRfpText(
   ];
 
   const requirements: RequirementItem[] = [];
+  const usedClauseRefs = new Set<string>();
 
   sourceBlocks.forEach(({ text: block, page: pageNumber }, index) => {
     const category = classifyClauseCategory(block);
@@ -239,7 +273,13 @@ export function analyzeRfpText(
     const sectionBucket = sectionMap.get(category)!;
     const clauseNum = sectionBucket.clauses.length + 1;
     const secIndex = sectionOrder.findIndex((s) => s.category === category) + 1;
-    const clauseRef = `REQ-${secIndex}.${clauseNum}`;
+    // Keep the document's own clause number when it is present and unique in this tender.
+    const documentRef = extractClauseRef(block);
+    const clauseRef =
+      documentRef && !usedClauseRefs.has(documentRef)
+        ? documentRef
+        : `REQ-${secIndex}.${clauseNum}`;
+    usedClauseRefs.add(clauseRef);
     const reqId = `${tenderId}-req-${index + 1}`;
     const clauseId = `${tenderId}-cl-${index + 1}`;
 

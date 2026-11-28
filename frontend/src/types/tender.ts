@@ -59,6 +59,8 @@ export interface RequirementItem {
   ownerId: string;
   draftResponse: string;
   responseApproved: boolean;
+  /** True once a person has set the status. Automated rescans must never overwrite it. */
+  statusSetByHuman?: boolean;
   sourceQuote: string;
 }
 

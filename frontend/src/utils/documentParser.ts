@@ -180,12 +180,32 @@ type CellValue = string | number | boolean | Date | null | undefined;
  * Compliance questionnaires and pricing schedules are usually one requirement
  * per row, so this keeps them as individually extractable items.
  */
+const CLAUSE_LANGUAGE = /\b(shall|must|should|required|requires|provide|submit|ensure|comply)\b/i;
+
+/**
+ * A sheet's first row is a column header (not a requirement) when the sheet has
+ * more rows, the row has 2+ short text cells and contains no obligation language.
+ */
+function isHeaderRow(rawRow: CellValue[], nonEmptyRowCount: number): boolean {
+  if (nonEmptyRowCount < 2) return false;
+  const cells = rawRow.filter((c) => c !== null && c !== undefined && String(c).trim() !== '');
+  if (cells.length < 2) return false;
+  const allShortText = cells.every((c) => typeof c === 'string' && c.trim().length <= 40);
+  return allShortText && !CLAUSE_LANGUAGE.test(cells.join(' '));
+}
+
 export function sheetsToBlocks(
   sheets: { sheet: string; data: CellValue[][] }[]
 ): string[] {
   const blocks: string[] = [];
   for (const { data } of sheets) {
+    const isEmptyRow = (row: CellValue[]) =>
+      row.every((c) => c === null || c === undefined || String(c).trim() === '');
+    const filled = data.filter((row) => !isEmptyRow(row));
+    const headerRow = filled.length > 0 && isHeaderRow(filled[0], filled.length) ? filled[0] : null;
+
     for (const row of data) {
+      if (row === headerRow) continue;
       const cells = row
         .map((c) => {
           if (c === null || c === undefined) return '';

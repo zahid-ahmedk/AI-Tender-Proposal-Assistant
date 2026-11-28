@@ -4,6 +4,8 @@ import {
   analyzeRfpText,
   classifyClauseCategory,
   evaluateClauseRisk,
+  extractClauseRef,
+  rescanRequirement,
   validateLibraryEntry,
   validateUploadForm,
 } from './rfpAnalyzer';
@@ -337,11 +339,70 @@ test('sheetsToBlocks emits one block per non-empty row across all sheets', () =>
     { sheet: 'Requirements', data: [['ID', 'Requirement'], ['R1', 'SOC 2 Type II required'], [null, null]] },
     { sheet: 'Pricing', data: [['Fixed price', 125000, new Date('2026-12-01T00:00:00Z')]] },
   ]);
+  // The 'ID | Requirement' header row is not a requirement and is dropped.
   assert.deepEqual(blocks, [
-    'ID | Requirement',
     'R1 | SOC 2 Type II required',
     'Fixed price | 125000 | 2026-12-01',
   ]);
+});
+
+test('sheetsToBlocks keeps header-less sheets and single-row sheets intact', () => {
+  const blocks = sheetsToBlocks([
+    {
+      sheet: 'Q',
+      data: [
+        ['Q1', 'Provide ISO 45001 safety certification', 'Yes'],
+        ['Q2', 'Provide three similar project references', 'Yes'],
+      ],
+    },
+    { sheet: 'Single', data: [['Ref', 'Requirement']] },
+  ]);
+  assert.equal(blocks.length, 3);
+  assert.equal(blocks[0], 'Q1 | Provide ISO 45001 safety certification | Yes');
+  assert.equal(blocks[2], 'Ref | Requirement');
+});
+
+test('extractClauseRef keeps the document clause number and ignores plain quantities', () => {
+  assert.equal(extractClauseRef('Section 2.1 The supplier shall accept liability.'), 'Section 2.1');
+  assert.equal(extractClauseRef('clause 4 Payment terms apply.'), 'Clause 4');
+  assert.equal(extractClauseRef('4.2.1 Bidders must register.'), '4.2.1');
+  assert.equal(extractClauseRef('10 days notice is required.'), null);
+  assert.equal(extractClauseRef('The contractor must comply.'), null);
+});
+
+test('analyzeRfpText preserves real clause numbers and falls back for duplicates', () => {
+  const tender = analyzeRfpText(
+    {
+      ...TRACE_INPUT,
+      blocks: [
+        { text: 'Section 1.1 The contractor must hold ISO 9001 certification.', page: 3 },
+        { text: 'Section 1.1 The bidder must submit a registration certificate.', page: 9 },
+        { text: 'The supplier shall provide weekly reports.', page: 9 },
+      ],
+    },
+    INITIAL_RISK_RULES,
+    '2026-11-25'
+  );
+  const refs = tender.requirements.map((r) => r.clauseRef);
+  assert.equal(refs[0], 'Section 1.1');
+  assert.ok(refs[1].startsWith('REQ-'), 'duplicate real ref falls back to a generated one');
+  assert.ok(refs[2].startsWith('REQ-'));
+  assert.equal(new Set(refs).size, 3);
+});
+
+test('rescanRequirement never overwrites a status a person set', () => {
+  const base = makeReq('t', 1, 'pending');
+  const rules = INITIAL_RISK_RULES;
+  const risky = { ...base, sourceQuote: 'Contractor accepts unlimited liability.', summary: '' };
+
+  const rescanned = rescanRequirement(risky, rules);
+  assert.equal(rescanned.status, 'high_risk');
+
+  const humanSet = { ...risky, status: 'compliant' as ComplianceStatus, statusSetByHuman: true };
+  assert.equal(rescanRequirement(humanSet, rules).status, 'compliant');
+
+  const humanCleared = { ...risky, status: 'pending' as ComplianceStatus, statusSetByHuman: true };
+  assert.equal(rescanRequirement(humanCleared, rules).status, 'pending');
 });
 
 test('starter risk rules are construction-specific and fire on typical construction clauses', () => {

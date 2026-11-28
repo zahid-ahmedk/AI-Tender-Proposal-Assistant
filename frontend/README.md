@@ -1,20 +1,26 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# TenderIQ Frontend
 
-# Run and deploy your AI Studio app
+React + TypeScript + Vite + Tailwind CSS 4 interface for the AI Tender & Proposal Assistant.
 
-This contains everything you need to run your app locally.
+## Run locally
 
-View your app in AI Studio: https://ai.studio/apps/60a88006-66cd-4f50-9b9a-85fa639f1645
+```
+npm install
+npm run dev      # http://localhost:3000
+```
 
-## Run Locally
+## Scripts
 
-**Prerequisites:**  Node.js
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the dev server on port 3000 |
+| `npm run build` | Production build into `dist/` |
+| `npm run lint` | Type-check with strict TypeScript |
+| `npm test` | Run the unit tests |
 
+## Configuration
 
-1. Install dependencies:
-   `npm install`
-2. Copy `.env.example` to `.env.local` (no AI keys belong in the frontend)
-3. Run the app:
-   `npm run dev`
+Copy `.env.example` to `.env.local`. The frontend holds no AI provider keys;
+all LLM calls happen in the FastAPI backend.
+
+Design reference: `docs/design-system.md`.
