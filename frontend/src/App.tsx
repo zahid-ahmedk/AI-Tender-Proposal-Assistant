@@ -26,6 +26,7 @@ import { DocumentAnalyzerView } from './components/DocumentAnalyzerView';
 import { ComplianceMatrixView } from './components/ComplianceMatrixView';
 import { AnswerLibraryView } from './components/AnswerLibraryView';
 import { TeamRulesView } from './components/TeamRulesView';
+import { DocumentChecklistView } from './components/DocumentChecklistView';
 import { UploadRfpModal } from './components/UploadRfpModal';
 
 const STORAGE_KEYS = {
@@ -154,6 +155,10 @@ export default function App() {
         }),
       }))
     );
+  };
+
+  const handleUpdateTender = (tenderId: string, patch: Partial<TenderRecord>) => {
+    setTenders((prev) => prev.map((t) => (t.id === tenderId ? { ...t, ...patch } : t)));
   };
 
   const handleSubmitNewRfp = (input: UploadRfpInput) => {
@@ -330,6 +335,18 @@ export default function App() {
                 onBulkUpdateRequirements={handleBulkUpdateRequirements}
                 onInspectClause={handleInspectTender}
                 onExportCsv={handleExportMatrixCsv}
+              />
+            )}
+
+            {activeView === 'checklist' && (
+              <DocumentChecklistView
+                tenders={tenders}
+                activeTender={activeTender}
+                teamMembers={TEAM_MEMBERS}
+                onSelectTender={(id) => setActiveTenderId(id)}
+                onUpdateTender={handleUpdateTender}
+                onInspectClause={handleInspectTender}
+                onOpenUploadModal={() => setUploadModalOpen(true)}
               />
             )}
 

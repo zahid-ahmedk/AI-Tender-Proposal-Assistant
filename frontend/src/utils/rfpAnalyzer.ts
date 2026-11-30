@@ -11,6 +11,7 @@ import type {
   TenderRecord,
   UploadRfpInput,
 } from '../types/tender';
+import { buildChecklist, detectReferencedDocuments } from './documentChecklist';
 
 export type UploadField =
   | 'title'
@@ -354,5 +355,8 @@ export function analyzeRfpText(
     executiveSummary: `Extracted ${requirements.length} actionable clauses across ${sections.length} procurement domains with ${highRiskCount} high-risk legal/compliance flags requiring immediate review.`,
     sections,
     requirements,
+    sourceFiles: input.sourceFiles,
+    checklist: buildChecklist(tenderId, sections),
+    referencedDocuments: detectReferencedDocuments(tenderId, sections, input.sourceFiles),
   };
 }

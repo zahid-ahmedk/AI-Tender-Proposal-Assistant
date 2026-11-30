@@ -17,6 +17,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   matrix: 'Compliance Matrix',
   library: 'Answer Library',
   team: 'Team & Rules',
+  checklist: 'Document Checklist',
 };
 
 export function TopBar({

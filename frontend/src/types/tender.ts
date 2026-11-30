@@ -3,7 +3,8 @@ export type AppView =
   | 'analyzer'
   | 'matrix'
   | 'library'
-  | 'team';
+  | 'team'
+  | 'checklist';
 
 export type ComplianceStatus =
   | 'compliant'
@@ -64,6 +65,56 @@ export interface RequirementItem {
   sourceQuote: string;
 }
 
+export type ChecklistStatus = 'missing' | 'in_progress' | 'ready' | 'not_applicable';
+
+export type ChecklistGroup =
+  | 'Forms & Declarations'
+  | 'Commercial'
+  | 'Technical'
+  | 'Company & Qualification';
+
+export interface ChecklistEvidence {
+  clauseRef: string;
+  pageNumber: number | null;
+  /** Short excerpt around the match. */
+  quote: string;
+  /** Requirement created from the clause, so the UI can jump to it. */
+  requirementId?: string;
+  /** Number of clauses that mention this document. */
+  mentions: number;
+}
+
+/** One document the bid package needs. */
+export interface ChecklistItem {
+  id: string;
+  /** Stable id of the built-in catalogue entry; absent for manual items. */
+  catalogId?: string;
+  name: string;
+  group: ChecklistGroup;
+  /** detected = found in the tender text; standard = usual for construction bids, not found in text; manual = added by a person. */
+  source: 'detected' | 'standard' | 'manual';
+  status: ChecklistStatus;
+  ownerId: string;
+  /** Free text, e.g. where the prepared document is kept. No files are stored. */
+  note: string;
+  evidence?: ChecklistEvidence;
+}
+
+/** An appendix/schedule/addendum the tender refers to. */
+export interface ReferencedDocument {
+  id: string;
+  /** Display label, e.g. "Appendix C". */
+  label: string;
+  clauseRef: string;
+  pageNumber: number | null;
+  quote: string;
+  requirementId?: string;
+  /** True when no uploaded file name or heading matches the reference. */
+  missingFromPackage: boolean;
+  /** A person confirmed they have it (or it is not needed). */
+  resolved: boolean;
+}
+
 export interface TenderRecord {
   id: string;
   refNumber: string;
@@ -81,6 +132,11 @@ export interface TenderRecord {
   executiveSummary: string;
   sections: DocumentSection[];
   requirements: RequirementItem[];
+  /** Names of the files in the uploaded package. Absent on tenders saved before this was tracked. */
+  sourceFiles?: string[];
+  /** Absent on tenders saved before the checklist existed. */
+  checklist?: ChecklistItem[];
+  referencedDocuments?: ReferencedDocument[];
 }
 
 export interface AnswerLibraryEntry {

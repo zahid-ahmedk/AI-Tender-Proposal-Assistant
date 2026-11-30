@@ -4,6 +4,7 @@ import {
   FileSearch,
   Table2,
   BookOpenCheck,
+  ListChecks,
   ShieldCheck,
   PanelLeftClose,
   PanelLeftOpen,
@@ -30,6 +31,7 @@ const NAV_ITEMS: Array<{
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'analyzer', label: 'Document Analyzer', icon: FileSearch },
   { id: 'matrix', label: 'Compliance Matrix', icon: Table2 },
+  { id: 'checklist', label: 'Document Checklist', icon: ListChecks },
   { id: 'library', label: 'Answer Library', icon: BookOpenCheck },
   { id: 'team', label: 'Team & Rules', icon: ShieldCheck },
 ];
