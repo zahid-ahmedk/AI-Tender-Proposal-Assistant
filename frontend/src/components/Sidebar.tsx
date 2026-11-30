@@ -9,8 +9,8 @@ import {
   CalendarClock,
   Files,
   ShieldCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronLeft,
+  ChevronRight,
   X,
 } from 'lucide-react';
 import type { AppView } from '../types/tender';
@@ -97,9 +97,9 @@ export function Sidebar({
             onClick={onToggleCollapse}
             aria-label="Collapse sidebar"
             title="Collapse sidebar"
-            className="p-1.5 rounded-md text-blue-100 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-white/40 text-white hover:bg-white/15 hover:border-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <PanelLeftClose className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -173,9 +173,9 @@ export function Sidebar({
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="p-2 rounded-md text-blue-100 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-white/40 text-white hover:bg-white/15 hover:border-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <PanelLeftOpen className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
