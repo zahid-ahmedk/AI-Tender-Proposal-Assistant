@@ -6,7 +6,8 @@ export type AppView =
   | 'team'
   | 'checklist'
   | 'clarifications'
-  | 'deadlines';
+  | 'deadlines'
+  | 'register';
 
 export type ComplianceStatus =
   | 'compliant'
@@ -100,6 +101,8 @@ export interface ChecklistItem {
   /** Free text, e.g. where the prepared document is kept. No files are stored. */
   note: string;
   evidence?: ChecklistEvidence;
+  /** True when the tender wording makes this document compulsory ("shall submit", "must include", "disqualified"). Absent when the text does not say. */
+  mandatory?: boolean;
 }
 
 /** An appendix/schedule/addendum the tender refers to. */
@@ -161,6 +164,24 @@ export interface Milestone {
   pageNumber?: number | null;
 }
 
+/** One uploaded file of the tender package. */
+export interface SourceFileInfo {
+  name: string;
+  kind: 'pdf' | 'docx' | 'xlsx';
+  size: number;
+  /** null for DOCX/XLSX, which have no fixed pages. */
+  pages: number | null;
+}
+
+/** Final human review before the bid is released. */
+export interface SignOff {
+  reviewerId: string;
+  signedAt: string; // ISO date
+  /** Required when the tender was signed off with open items. */
+  note: string;
+  openItems: number;
+}
+
 export interface TenderRecord {
   id: string;
   refNumber: string;
@@ -187,6 +208,9 @@ export interface TenderRecord {
   clarifications?: Clarification[];
   /** Absent on tenders saved before deadline tracking existed. */
   milestones?: Milestone[];
+  /** Absent on tenders saved before the document register existed. */
+  sourceFileInfo?: SourceFileInfo[];
+  signOff?: SignOff;
 }
 
 export interface AnswerLibraryEntry {
@@ -233,6 +257,8 @@ export interface UploadRfpInput {
   deadlineDate: string;
   /** Names of the uploaded PDF/DOCX/XLSX files that make up the tender package. */
   sourceFiles: string[];
+  /** Type, size and pages of each uploaded file, for the document register. */
+  sourceFileInfo?: SourceFileInfo[];
   /** Text extracted from all source files, clauses separated by blank lines. */
   rawText: string;
   /** Page-aware blocks from the parser. Preferred over rawText when present. */

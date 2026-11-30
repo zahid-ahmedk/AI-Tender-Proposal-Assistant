@@ -164,6 +164,12 @@ export function UploadRfpModal({
     const payload: UploadRfpInput = {
       ...form,
       sourceFiles: readyFiles.map((f) => f.name),
+      sourceFileInfo: readyFiles.map((f) => ({
+        name: f.name,
+        kind: getTenderFileKind(f.name) ?? 'pdf',
+        size: f.size,
+        pages: typeof f.pageCount === 'number' ? f.pageCount : null,
+      })),
       rawText: readyFiles.map((f) => f.text).join('\n\n'),
       blocks: readyFiles.flatMap((f) => f.blocks),
       // Only report a total when every file knows its own page count.

@@ -214,6 +214,18 @@ function excerptAround(text: string, index: number, matchLength: number): string
   return `${start > 0 ? '…' : ''}${flat.slice(start, end).trim()}${end < flat.length ? '…' : ''}`;
 }
 
+const MANDATORY_WORDING =
+  /\b(shall|must|mandatory|is required|are required|required to|failure to|disqualif\w*|rejected|will not be considered|non-?responsive)\b/i;
+
+/** The sentence around a match, so "shall" in a neighbouring sentence does not count. */
+function sentenceAround(text: string, index: number): string {
+  const before = text.slice(0, index);
+  const start = Math.max(before.lastIndexOf('. '), before.lastIndexOf('; '), before.lastIndexOf('\n')) + 1;
+  const afterMatch = text.slice(index);
+  const endRel = afterMatch.search(/[.;](\s|$)/);
+  return text.slice(start, endRel === -1 ? text.length : index + endRel + 1);
+}
+
 /**
  * Builds the checklist for a tender from its extracted clauses: every
  * "standard" entry, plus any other catalogue entry the tender text mentions.
@@ -223,12 +235,14 @@ export function buildChecklist(tenderId: string, sections: DocumentSection[]): C
 
   return DOCUMENT_CATALOG.flatMap((entry): ChecklistItem[] => {
     let mentions = 0;
+    let mandatory = false;
     let first: ChecklistItem['evidence'];
 
     for (const clause of clauses) {
       const match = entry.pattern.exec(clause.paragraphText);
       if (!match) continue;
       mentions += 1;
+      if (MANDATORY_WORDING.test(sentenceAround(clause.paragraphText, match.index))) mandatory = true;
       if (!first) {
         first = {
           clauseRef: clause.clauseRef,
@@ -253,6 +267,7 @@ export function buildChecklist(tenderId: string, sections: DocumentSection[]): C
         ownerId: DEFAULT_OWNER_ID,
         note: '',
         evidence: first ? { ...first, mentions } : undefined,
+        mandatory: mentions > 0 ? mandatory : undefined,
       },
     ];
   });
@@ -275,6 +290,7 @@ export function mergeChecklist(existing: ChecklistItem[], detected: ChecklistIte
       ...prior,
       source: fresh.source,
       evidence: fresh.evidence,
+      mandatory: fresh.mandatory,
     };
   });
 
@@ -343,6 +359,13 @@ function spaced(text: string): string {
 function referenceRegex(kind: string, label: string, anchored: boolean): RegExp {
   const body = `${escapeRegExp(kind)}\\s*${escapeRegExp(label.toLowerCase())}\\b`;
   return new RegExp(anchored ? `^(?:the\\s+)?${body}` : `\\b${body}`, 'i');
+}
+
+/** True when an uploaded file name matches a reference label such as "Appendix C". */
+export function fileMatchesReference(label: string, fileName: string): boolean {
+  const [kind, ...rest] = label.split(' ');
+  if (!kind || rest.length === 0) return false;
+  return referenceRegex(kind.toLowerCase(), rest.join(' '), false).test(spaced(fileName));
 }
 
 /**

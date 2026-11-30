@@ -417,6 +417,11 @@ export function DocumentChecklistView({
                               {item.name}
                             </span>
                             <SourceBadge item={item} />
+                            {item.mandatory && (
+                              <span className="inline-flex items-center h-[20px] px-2 rounded-full border text-[10.5px] font-semibold bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]">
+                                Mandatory
+                              </span>
+                            )}
                           </div>
                           {item.evidence && (
                             <p className="text-[12px] text-[#64748B] mt-1 line-clamp-2">

@@ -20,6 +20,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   checklist: 'Document Checklist',
   clarifications: 'Clarifications',
   deadlines: 'Deadlines',
+  register: 'Tender Register',
 };
 
 export function TopBar({

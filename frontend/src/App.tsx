@@ -27,6 +27,7 @@ import { ComplianceMatrixView } from './components/ComplianceMatrixView';
 import { AnswerLibraryView } from './components/AnswerLibraryView';
 import { TeamRulesView } from './components/TeamRulesView';
 import { ClarificationsView } from './components/ClarificationsView';
+import { TenderRegisterView } from './components/TenderRegisterView';
 import { DeadlinesView } from './components/DeadlinesView';
 import { DocumentChecklistView } from './components/DocumentChecklistView';
 import { UploadRfpModal } from './components/UploadRfpModal';
@@ -373,6 +374,19 @@ export default function App() {
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
+              />
+            )}
+
+            {activeView === 'register' && (
+              <TenderRegisterView
+                tenders={tenders}
+                activeTender={activeTender}
+                teamMembers={TEAM_MEMBERS}
+                onSelectTender={(id) => setActiveTenderId(id)}
+                onUpdateTender={handleUpdateTender}
+                onInspectClause={handleInspectTender}
+                onOpenUploadModal={() => setUploadModalOpen(true)}
+                onExportCsv={triggerCsvDownload}
               />
             )}
 

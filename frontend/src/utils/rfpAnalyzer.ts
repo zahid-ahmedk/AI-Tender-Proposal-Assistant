@@ -356,6 +356,7 @@ export function analyzeRfpText(
     sections,
     requirements,
     sourceFiles: input.sourceFiles,
+    sourceFileInfo: input.sourceFileInfo,
     checklist: buildChecklist(tenderId, sections),
     referencedDocuments: detectReferencedDocuments(tenderId, sections, input.sourceFiles),
   };

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/tenderLogic.test.ts src/utils/documentChecklist.test.ts src/utils/clarifications.test.ts src/utils/deadlines.test.ts"
+    "test": "tsx --test src/utils/tenderLogic.test.ts src/utils/documentChecklist.test.ts src/utils/clarifications.test.ts src/utils/deadlines.test.ts src/utils/tenderRegister.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

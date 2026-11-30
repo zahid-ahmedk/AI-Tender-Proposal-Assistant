@@ -44,6 +44,14 @@ export function TenderContextBar({
               Submission {formatDeadlineLabel(activeTender.deadlineDate).toLowerCase()} (
               {activeTender.deadlineDate})
             </span>
+            {activeTender.signOff && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center h-[20px] px-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] text-[10.5px] font-semibold text-[#047857]">
+                  Signed off {activeTender.signOff.signedAt}
+                </span>
+              </>
+            )}
           </div>
         </div>
         {children && <div className="flex items-center gap-2 shrink-0 flex-wrap">{children}</div>}
