@@ -26,6 +26,8 @@ import { DocumentAnalyzerView } from './components/DocumentAnalyzerView';
 import { ComplianceMatrixView } from './components/ComplianceMatrixView';
 import { AnswerLibraryView } from './components/AnswerLibraryView';
 import { TeamRulesView } from './components/TeamRulesView';
+import { ClarificationsView } from './components/ClarificationsView';
+import { DeadlinesView } from './components/DeadlinesView';
 import { DocumentChecklistView } from './components/DocumentChecklistView';
 import { UploadRfpModal } from './components/UploadRfpModal';
 
@@ -343,6 +345,30 @@ export default function App() {
                 tenders={tenders}
                 activeTender={activeTender}
                 teamMembers={TEAM_MEMBERS}
+                onSelectTender={(id) => setActiveTenderId(id)}
+                onUpdateTender={handleUpdateTender}
+                onInspectClause={handleInspectTender}
+                onOpenUploadModal={() => setUploadModalOpen(true)}
+              />
+            )}
+
+            {activeView === 'clarifications' && (
+              <ClarificationsView
+                tenders={tenders}
+                activeTender={activeTender}
+                teamMembers={TEAM_MEMBERS}
+                onSelectTender={(id) => setActiveTenderId(id)}
+                onUpdateTender={handleUpdateTender}
+                onInspectClause={handleInspectTender}
+                onOpenUploadModal={() => setUploadModalOpen(true)}
+                onExportCsv={triggerCsvDownload}
+              />
+            )}
+
+            {activeView === 'deadlines' && (
+              <DeadlinesView
+                tenders={tenders}
+                activeTender={activeTender}
                 onSelectTender={(id) => setActiveTenderId(id)}
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}

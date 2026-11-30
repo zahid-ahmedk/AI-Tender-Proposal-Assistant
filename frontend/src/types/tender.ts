@@ -4,7 +4,9 @@ export type AppView =
   | 'matrix'
   | 'library'
   | 'team'
-  | 'checklist';
+  | 'checklist'
+  | 'clarifications'
+  | 'deadlines';
 
 export type ComplianceStatus =
   | 'compliant'
@@ -115,6 +117,50 @@ export interface ReferencedDocument {
   resolved: boolean;
 }
 
+export type ClarificationStatus = 'draft' | 'submitted' | 'answered' | 'closed';
+
+export type ClarificationCategory = RequirementCategory | 'General';
+
+/** A question to the client (a pre-tender clarification, "PTC"). */
+export interface Clarification {
+  id: string;
+  /** Running number inside the tender, e.g. "CL-003". */
+  ref: string;
+  question: string;
+  category: ClarificationCategory;
+  priority: RiskSeverity;
+  status: ClarificationStatus;
+  ownerId: string;
+  clauseRef?: string;
+  pageNumber?: number | null;
+  requirementId?: string;
+  createdAt: string; // ISO date
+  submittedAt?: string;
+  answeredAt?: string;
+  /** The client's answer. */
+  response: string;
+}
+
+export type MilestoneKind =
+  | 'clarification_cutoff'
+  | 'site_visit'
+  | 'bid_decision'
+  | 'internal_review'
+  | 'addendum'
+  | 'custom';
+
+/** A dated step on the way to submission. The submission deadline itself is TenderRecord.deadlineDate. */
+export interface Milestone {
+  id: string;
+  kind: MilestoneKind;
+  label: string;
+  date: string; // ISO YYYY-MM-DD
+  done: boolean;
+  source: 'detected' | 'manual';
+  clauseRef?: string;
+  pageNumber?: number | null;
+}
+
 export interface TenderRecord {
   id: string;
   refNumber: string;
@@ -137,6 +183,10 @@ export interface TenderRecord {
   /** Absent on tenders saved before the checklist existed. */
   checklist?: ChecklistItem[];
   referencedDocuments?: ReferencedDocument[];
+  /** Absent on tenders saved before clarifications existed. */
+  clarifications?: Clarification[];
+  /** Absent on tenders saved before deadline tracking existed. */
+  milestones?: Milestone[];
 }
 
 export interface AnswerLibraryEntry {

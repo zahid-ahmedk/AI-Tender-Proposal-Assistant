@@ -18,6 +18,8 @@ const VIEW_LABELS: Record<AppView, string> = {
   library: 'Answer Library',
   team: 'Team & Rules',
   checklist: 'Document Checklist',
+  clarifications: 'Clarifications',
+  deadlines: 'Deadlines',
 };
 
 export function TopBar({
