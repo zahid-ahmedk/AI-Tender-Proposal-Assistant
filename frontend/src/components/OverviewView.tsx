@@ -5,6 +5,7 @@ import {
   Clock,
   FileText,
   ArrowUpDown,
+  Trash2,
 } from 'lucide-react';
 import type {
   RequirementItem,
@@ -33,6 +34,7 @@ interface OverviewViewProps {
   onInspectTender: (tenderId: string, requirementId?: string) => void;
   onOpenUploadModal: () => void;
   onViewAllEscalations: () => void;
+  onDeleteTender: (tenderId: string) => void;
 }
 
 type StageFilter = 'All' | TenderStage;
@@ -45,11 +47,13 @@ export function OverviewView({
   onInspectTender,
   onOpenUploadModal,
   onViewAllEscalations,
+  onDeleteTender,
 }: OverviewViewProps) {
   const [stageFilter, setStageFilter] = useState<StageFilter>('All');
   const [sortBy, setSortBy] = useState<SortField>('deadline');
 
   const portfolio = useMemo(() => calculatePortfolioMetrics(tenders), [tenders]);
+  const hasWinEstimates = tenders.some((t) => t.winProbability !== null);
 
   const enrichedTenders = useMemo(() => {
     const query = globalSearch.trim().toLowerCase();
@@ -86,7 +90,11 @@ export function OverviewView({
     for (const tender of tenders) {
       const daysLeft = getDaysRemaining(tender.deadlineDate);
       for (const req of tender.requirements) {
-        if (req.status === 'high_risk' || (req.status === 'pending' && daysLeft <= 7)) {
+        // Unassessed low-risk clauses are not escalations, even close to the deadline.
+        if (
+          req.status === 'high_risk' ||
+          (req.status === 'pending' && req.riskSeverity !== 'Low' && daysLeft <= 7)
+        ) {
           items.push({ tender, requirement: req, daysLeft });
         }
       }
@@ -155,10 +163,14 @@ export function OverviewView({
           </div>
           <div className="mt-2 flex items-baseline justify-between">
             <span className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[#0F172A] tabular-nums">
-              {formatCurrencyCompact(portfolio.weightedPipelineValue)}
+              {hasWinEstimates ? formatCurrencyCompact(portfolio.weightedPipelineValue) : '—'}
             </span>
-            <span className="text-[12px] text-[#047857] font-medium tabular-nums">
-              Win-adjusted
+            <span
+              className={`text-[12px] font-medium tabular-nums ${
+                hasWinEstimates ? 'text-[#047857]' : 'text-[#64748B]'
+              }`}
+            >
+              {hasWinEstimates ? 'Win-adjusted' : 'Not estimated'}
             </span>
           </div>
         </div>
@@ -189,7 +201,7 @@ export function OverviewView({
               {portfolio.deadlinesWithin7Days}
             </span>
             <span className="text-[12px] font-medium text-[#BE123C] tabular-nums">
-              {portfolio.totalHighRiskFlags} high-risk flags
+              {portfolio.totalHighRiskFlags} high-risk {portfolio.totalHighRiskFlags === 1 ? 'flag' : 'flags'}
             </span>
           </div>
         </div>
@@ -294,7 +306,7 @@ export function OverviewView({
                       key={tender.id}
                       className="bg-white hover:bg-[#F8FAFC] transition-colors group"
                     >
-                      <td className="py-3 px-4 min-w-[230px]">
+                      <td className="py-3 px-4 min-w-[200px]">
                         <button
                           type="button"
                           onClick={() => onInspectTender(tender.id)}
@@ -352,15 +364,26 @@ export function OverviewView({
                         <TenderStageBadge stage={stats.stage} />
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onInspectTender(tender.id)}
-                          aria-label={`Inspect ${tender.title}`}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12px] font-medium text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span>Inspect</span>
-                          <ArrowRight className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onInspectTender(tender.id)}
+                            aria-label={`Inspect ${tender.title}`}
+                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12px] font-medium text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <span>Inspect</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTender(tender.id)}
+                            aria-label={`Delete ${tender.title}`}
+                            title="Delete tender"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

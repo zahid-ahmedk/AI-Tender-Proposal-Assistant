@@ -31,6 +31,8 @@ import { TenderRegisterView } from './components/TenderRegisterView';
 import { DeadlinesView } from './components/DeadlinesView';
 import { DocumentChecklistView } from './components/DocumentChecklistView';
 import { UploadRfpModal } from './components/UploadRfpModal';
+import { ConfirmDeleteTenderModal } from './components/ConfirmDeleteTenderModal';
+import { removeTenderById } from './utils/tenderActions';
 
 const STORAGE_KEYS = {
   tenders: 'tenderiq_tenders_v3',
@@ -71,13 +73,17 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [tenderPendingDeletion, setTenderPendingDeletion] = useState<TenderRecord | null>(null);
+  const [storageFull, setStorageFull] = useState(false);
 
   // Sync persisted workspace state
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.tenders, JSON.stringify(tenders));
+      setStorageFull(false);
     } catch {
-      // Ignore storage quota errors
+      // Browser storage is full or blocked: tell the user instead of losing data silently.
+      setStorageFull(true);
     }
   }, [tenders]);
 
@@ -162,6 +168,19 @@ export default function App() {
 
   const handleUpdateTender = (tenderId: string, patch: Partial<TenderRecord>) => {
     setTenders((prev) => prev.map((t) => (t.id === tenderId ? { ...t, ...patch } : t)));
+  };
+
+  const handleRequestDeleteTender = (tenderId: string) => {
+    setTenderPendingDeletion(tenders.find((t) => t.id === tenderId) ?? null);
+  };
+
+  const handleConfirmDeleteTender = () => {
+    if (!tenderPendingDeletion) return;
+    const result = removeTenderById(tenders, tenderPendingDeletion.id, activeTenderId);
+    setTenders(result.tenders);
+    setActiveTenderId(result.activeTenderId);
+    setSelectedRequirementId(null);
+    setTenderPendingDeletion(null);
   };
 
   const handleSubmitNewRfp = (input: UploadRfpInput) => {
@@ -275,6 +294,16 @@ export default function App() {
           onOpenUploadModal={() => setUploadModalOpen(true)}
         />
 
+        {storageFull && (
+          <div
+            role="alert"
+            className="px-4 sm:px-6 py-2.5 bg-[#FFFBEB] border-b border-[#FDE68A] text-[13px] text-[#92400E]"
+          >
+            Browser storage is full, so recent changes will be lost when you reload. Delete tenders
+            you no longer need (Overview or Tender Register) to free space.
+          </div>
+        )}
+
         <main className="flex-1 min-w-0 overflow-y-auto">
           <div className="p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
             {activeView === 'overview' && (
@@ -285,6 +314,7 @@ export default function App() {
                 onInspectTender={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
                 onViewAllEscalations={() => setActiveView('matrix')}
+                onDeleteTender={handleRequestDeleteTender}
               />
             )}
 
@@ -387,6 +417,7 @@ export default function App() {
                 onInspectClause={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
                 onExportCsv={triggerCsvDownload}
+                onDeleteTender={handleRequestDeleteTender}
               />
             )}
 
@@ -412,6 +443,12 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <ConfirmDeleteTenderModal
+        tender={tenderPendingDeletion}
+        onCancel={() => setTenderPendingDeletion(null)}
+        onConfirm={handleConfirmDeleteTender}
+      />
 
       <UploadRfpModal
         open={uploadModalOpen}

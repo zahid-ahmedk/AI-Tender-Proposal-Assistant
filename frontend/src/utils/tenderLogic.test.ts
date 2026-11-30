@@ -25,6 +25,7 @@ import {
   validateTenderFile,
 } from './documentParser';
 import { INITIAL_RISK_RULES } from '../data/seedData';
+import { removeTenderById } from './tenderActions';
 import type { ComplianceStatus, RequirementItem, TenderRecord } from '../types/tender';
 
 test('validateUploadForm rejects empty fields with clear field-level messages', () => {
@@ -258,7 +259,8 @@ test('getTenderStats and calculatePortfolioMetrics compute exact compliance and 
   assert.equal(stats.highRiskCount, 2);
   assert.equal(stats.stage, 'High Risk');
   // (3 * 1.0 + 2 * 0.45) / 7 = 3.9 / 7 = 55.7% -> 56%
-  assert.equal(stats.complianceScore, 56);
+  // Only the 3 confirmed-compliant clauses earn credit: 3 of 7 = 43%.
+  assert.equal(stats.complianceScore, 43);
 
   const portfolio = calculatePortfolioMetrics(FIXTURE_TENDERS, '2026-11-25');
   assert.equal(portfolio.activeTendersCount, 3);
@@ -429,4 +431,47 @@ test('starter risk rules have unique ids and only use severities the analyzer ac
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(INITIAL_RISK_RULES.every((r) => r.severity === 'High' || r.severity === 'Medium'));
   assert.ok(INITIAL_RISK_RULES.every((r) => r.keywords.length > 0 && r.enabled));
+});
+
+test('an unassessed upload scores 0%, not partial credit for pending clauses', () => {
+  const tender = makeTender('fresh', '2026-12-30', 100_000, ['pending', 'pending', 'pending', 'pending']);
+  assert.equal(getTenderStats(tender).complianceScore, 0);
+});
+
+test('analyzeRfpText ignores stray fragments but keeps short real clauses', () => {
+  const tender = analyzeRfpText(
+    {
+      ...TRACE_INPUT,
+      blocks: [
+        { text: 'St', page: 1 },
+        { text: '12', page: 1 },
+        { text: 'Net 90 days payment', page: 2 },
+        { text: 'The contractor must provide a performance bond.', page: 2 },
+      ],
+    },
+    INITIAL_RISK_RULES,
+    '2026-11-25'
+  );
+  assert.equal(tender.requirements.length, 2);
+});
+
+test('removeTenderById removes only the chosen tender and keeps the selection valid', () => {
+  const a = makeTender('a', '2026-12-01', 1, ['pending']);
+  const b = makeTender('b', '2026-12-02', 1, ['pending']);
+  const c = makeTender('c', '2026-12-03', 1, ['pending']);
+
+  const keepSelection = removeTenderById([a, b, c], 'b', 'a');
+  assert.deepEqual(keepSelection.tenders.map((t) => t.id), ['a', 'c']);
+  assert.equal(keepSelection.activeTenderId, 'a');
+
+  const moveSelection = removeTenderById([a, b, c], 'a', 'a');
+  assert.deepEqual(moveSelection.tenders.map((t) => t.id), ['b', 'c']);
+  assert.equal(moveSelection.activeTenderId, 'b');
+
+  const removeLast = removeTenderById([a], 'a', 'a');
+  assert.deepEqual(removeLast.tenders, []);
+  assert.equal(removeLast.activeTenderId, '');
+
+  const unknownId = removeTenderById([a, b], 'zzz', 'a');
+  assert.equal(unknownId.tenders.length, 2);
 });

@@ -231,16 +231,19 @@ export function analyzeRfpText(
     .map((b) => b.trim())
     .filter((b) => b.length > 0);
 
+  // Skip stray fragments such as page furniture or a lone "St"; a clause needs real content.
+  const isMeaningfulBlock = (text: string) =>
+    text.split(/\s+/).filter(Boolean).length >= 3 || text.length >= 25;
+
   // Prefer the parser's page-aware blocks; fall back to text-only blocks with no page.
   const sourceBlocks: SourceBlock[] =
     input.blocks && input.blocks.length > 0
       ? input.blocks
           .map((b) => ({ text: b.text.trim(), page: b.page }))
-          .filter((b) => b.text.length > 0)
-      : (rawBlocks.length > 0 ? rawBlocks : [input.rawText.trim()]).map((text) => ({
-          text,
-          page: null,
-        }));
+          .filter((b) => isMeaningfulBlock(b.text))
+      : (rawBlocks.length > 0 ? rawBlocks : [input.rawText.trim()])
+          .filter(isMeaningfulBlock)
+          .map((text) => ({ text, page: null }));
 
   const sectionMap = new Map<
     RequirementCategory,

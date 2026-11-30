@@ -63,10 +63,9 @@ export function getTenderStats(tender: TenderRecord): TenderSummaryStats {
     if (req.responseApproved) approvedDraftsCount++;
   }
 
-  // Compliant = 1.0, Pending = 0.45, Processing = 0.3, High Risk = 0.0
-  const weightedPoints =
-    compliantCount * 1.0 + pendingCount * 0.45 + processingCount * 0.3;
-  const complianceScore = Math.round((weightedPoints / total) * 100);
+  // Only clauses a person has confirmed compliant earn credit. Unassessed (pending),
+  // processing and high-risk clauses score 0, so a fresh upload starts at 0%, not 45%.
+  const complianceScore = Math.round((compliantCount / total) * 100);
 
   let stage: TenderStage = 'In Review';
   if (processingCount > 0) {

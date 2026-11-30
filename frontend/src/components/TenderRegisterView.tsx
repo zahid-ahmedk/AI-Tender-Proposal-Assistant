@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, Download, FileSpreadsheet, FileText, Undo2 } from 'lucide-react';
+import { BadgeCheck, Download, FileSpreadsheet, FileText, Trash2, Undo2 } from 'lucide-react';
 import type { TeamMember, TenderRecord } from '../types/tender';
 import { buildScopeSummary } from '../utils/scopeSummary';
 import {
@@ -28,6 +28,7 @@ interface TenderRegisterViewProps {
   onInspectClause: (tenderId: string, requirementId?: string) => void;
   onOpenUploadModal: () => void;
   onExportCsv: (csv: string, filename: string) => void;
+  onDeleteTender: (tenderId: string) => void;
 }
 
 const FIELD =
@@ -67,6 +68,7 @@ export function TenderRegisterView({
   onInspectClause,
   onOpenUploadModal,
   onExportCsv,
+  onDeleteTender,
 }: TenderRegisterViewProps) {
   const [reviewerId, setReviewerId] = useState('');
   const [note, setNote] = useState('');
@@ -106,7 +108,16 @@ export function TenderRegisterView({
 
   return (
     <div className="space-y-5 max-w-[1200px] mx-auto">
-      <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender} />
+      <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
+        <button
+          type="button"
+          onClick={() => onDeleteTender(tender.id)}
+          className={`${BUTTON_SECONDARY} hover:!bg-[#FFF1F2] hover:!border-[#FECDD3] hover:text-[#BE123C]`}
+        >
+          <Trash2 className="w-4 h-4" aria-hidden="true" />
+          <span>Delete tender</span>
+        </button>
+      </TenderContextBar>
 
       <Section
         title="Scope summary"

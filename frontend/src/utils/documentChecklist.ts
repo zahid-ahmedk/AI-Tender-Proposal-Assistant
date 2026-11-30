@@ -155,14 +155,15 @@ export const DOCUMENT_CATALOG: CatalogEntry[] = [
     group: 'Company & Qualification',
     standard: true,
     pattern:
-      /certificate of (?:incorporation|registration)|trade licen[cs]e|contractor'?s? licen[cs]e|company registration|business licen[cs]e|pre-?qualification/i,
+      /certificate of (?:incorporation|registration)|trade licen[cs]e|contractor'?s? licen[cs]e|company registration|business licen[cs]e|pre-?qualification|commercial registration|\bCR (?:certificate|number)|chamber of commerce|saudi[sz]ation|nitaqat|municipal licen[cs]e/i,
   },
   {
     id: 'tax-clearance',
     name: 'Tax Clearance / Compliance Certificates',
     group: 'Company & Qualification',
     standard: false,
-    pattern: /tax (?:clearance|compliance|registration|certificate)|vat registration|social security/i,
+    pattern:
+      /tax (?:clearance|compliance|registration|certificate)|vat (?:registration|certificate)|social security|zakat|\bGOSI\b|social insurance/i,
   },
   {
     id: 'financial-statements',

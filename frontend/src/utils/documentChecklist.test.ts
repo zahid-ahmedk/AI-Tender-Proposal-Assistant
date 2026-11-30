@@ -159,3 +159,17 @@ test('checklist summary and missing-documents summary count outstanding work', (
     unresolvedReferences: 0,
   });
 });
+
+test('buildChecklist recognises Saudi registration, Zakat and GOSI wording', () => {
+  const tender = makeTender(
+    [
+      { text: 'Bidders must submit a valid Commercial Registration (CR) certificate and Saudization certificate.', page: 2 },
+      { text: 'A valid Zakat certificate and a GOSI certificate shall be attached to the technical envelope.', page: 3 },
+    ],
+    ['rfp.pdf']
+  );
+  const detected = (tender.checklist ?? []).filter((i) => i.source === 'detected');
+  const names = detected.map((i) => i.name);
+  assert.ok(names.includes('Company Registration & Contractor Licences'));
+  assert.ok(names.includes('Tax Clearance / Compliance Certificates'));
+});
