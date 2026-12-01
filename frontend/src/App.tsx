@@ -51,7 +51,7 @@ function readStored<T>(key: string, fallback: T): T {
   }
 }
 
-export default function App() {
+export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [tenders, setTenders] = useState<TenderRecord[]>(() =>
     readStored(STORAGE_KEYS.tenders, INITIAL_TENDERS)
   );
@@ -282,6 +282,7 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         highRiskCount={portfolioMetrics.totalHighRiskFlags}
         activeTendersCount={portfolioMetrics.activeTendersCount}
+        onSignOut={onSignOut}
       />
 
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
