@@ -12,19 +12,19 @@ export function ComplianceStatusBadge({ status }: { status: ComplianceStatus }) 
   > = {
     compliant: {
       label: 'Compliant',
-      classes: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
+      classes: 'bg-success-soft text-success border-success-border',
     },
     pending: {
       label: 'Pending Review',
-      classes: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      classes: 'bg-warning-soft text-warning border-warning-border',
     },
     high_risk: {
       label: 'High Risk',
-      classes: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+      classes: 'bg-danger-soft text-danger border-danger-border',
     },
     processing: {
       label: 'Processing',
-      classes: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+      classes: 'bg-info-soft text-info border-info-border',
     },
   };
 
@@ -41,16 +41,16 @@ export function ComplianceStatusBadge({ status }: { status: ComplianceStatus }) 
 export function TenderStageBadge({ stage }: { stage: TenderStage }) {
   const config: Record<TenderStage, { classes: string }> = {
     'Ready to Submit': {
-      classes: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
+      classes: 'bg-success-soft text-success border-success-border',
     },
     'In Review': {
-      classes: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      classes: 'bg-warning-soft text-warning border-warning-border',
     },
     'High Risk': {
-      classes: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+      classes: 'bg-danger-soft text-danger border-danger-border',
     },
     Extracting: {
-      classes: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+      classes: 'bg-info-soft text-info border-info-border',
     },
   };
 
@@ -65,9 +65,9 @@ export function TenderStageBadge({ stage }: { stage: TenderStage }) {
 
 export function RiskSeverityBadge({ severity }: { severity: RiskSeverity }) {
   const config: Record<RiskSeverity, string> = {
-    Low: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
-    Medium: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
-    High: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+    Low: 'bg-success-soft text-success border-success-border',
+    Medium: 'bg-warning-soft text-warning border-warning-border',
+    High: 'bg-danger-soft text-danger border-danger-border',
   };
 
   return (

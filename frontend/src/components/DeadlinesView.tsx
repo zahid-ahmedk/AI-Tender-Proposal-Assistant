@@ -14,11 +14,11 @@ import {
 } from '../utils/deadlines';
 import { formatDeadlineLabel, getDaysRemaining, todayIso } from '../utils/tenderMetrics';
 import {
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
   NoTenderState,
   TenderContextBar,
 } from './TenderContextBar';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 
 interface DeadlinesViewProps {
   tenders: TenderRecord[];
@@ -38,7 +38,7 @@ const BUCKET_TONE: Record<DeadlineBucket, string> = {
 };
 
 const FIELD =
-  'h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
+  'h-9 px-2.5 bg-white border border-[#E2E8F0] rounded-[6px] text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
 
 function Tile({
   label,
@@ -52,11 +52,11 @@ function Tile({
   hint?: string;
 }) {
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-[8px] px-4 py-3">
+    <Card className="px-4 py-3">
       <p className="text-[12px] text-[#64748B]">{label}</p>
       <p className={`text-[24px] font-semibold tabular-nums leading-tight mt-0.5 ${tone}`}>{value}</p>
-      {hint && <p className="text-[11px] text-[#94A3B8] mt-0.5">{hint}</p>}
-    </div>
+      {hint && <p className="text-[11px] text-[#64748B] mt-0.5">{hint}</p>}
+    </Card>
   );
 }
 
@@ -151,7 +151,7 @@ export function DeadlinesView({
             type="button"
             onClick={() => updateMilestone(m.id, { done: !m.done })}
             aria-label={m.done ? `Mark ${m.label} as not done` : `Mark ${m.label} as done`}
-            className="text-[#94A3B8] hover:text-[#047857] transition-colors"
+            className="text-[#64748B] hover:text-[#047857] transition-colors"
           >
             {m.done ? (
               <CheckCircle2 className="w-5 h-5 text-[#047857]" aria-hidden="true" />
@@ -166,7 +166,7 @@ export function DeadlinesView({
         <div className="min-w-0 flex-1">
           <p
             className={`text-[13.5px] font-medium ${
-              entry.done ? 'text-[#94A3B8] line-through' : 'text-[#0F172A]'
+              entry.done ? 'text-[#64748B] line-through' : 'text-[#0F172A]'
             }`}
           >
             {entry.label}
@@ -214,7 +214,7 @@ export function DeadlinesView({
             type="button"
             onClick={() => saveMilestones(milestones.filter((x) => x.id !== m.id))}
             aria-label={`Delete ${m.label}`}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#94A3B8] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#64748B] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -230,10 +230,10 @@ export function DeadlinesView({
   return (
     <div className="space-y-5 max-w-[1200px] mx-auto">
       <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
-        <button type="button" onClick={() => setShowForm((v) => !v)} className={BUTTON_PRIMARY}>
+        <Button type="button" onClick={() => setShowForm((v) => !v)} >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add milestone</span>
-        </button>
+        </Button>
       </TenderContextBar>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -276,9 +276,9 @@ export function DeadlinesView({
       </div>
 
       {showForm && (
-        <form
+        <Card as="form"
           onSubmit={handleAdd}
-          className="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-wrap items-end gap-3"
+          className="p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor="ms-kind" className="text-[12px] font-medium text-[#475569]">
@@ -321,21 +321,20 @@ export function DeadlinesView({
               className={`${FIELD} w-[160px]`}
             />
           </div>
-          <button type="button" onClick={() => setShowForm(false)} className={BUTTON_SECONDARY}>
+          <Button variant="secondary" type="button" onClick={() => setShowForm(false)} >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={!date}
-            className={`${BUTTON_PRIMARY} disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             Add
-          </button>
-        </form>
+          </Button>
+        </Card>
       )}
 
       {suggestions.length > 0 && (
-        <section className="bg-white border border-[#E2E8F0] rounded-[8px]">
+        <Card as="section" >
           <h2 className="px-4 py-3 text-[13px] font-semibold text-[#0F172A] flex items-center gap-2">
             <CalendarPlus className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
             {suggestions.length} {suggestions.length === 1 ? 'date' : 'dates'} found in the tender
@@ -352,43 +351,42 @@ export function DeadlinesView({
                     {s.pageNumber ? ` · p. ${s.pageNumber}` : ''}
                   </p>
                 </div>
-                <button
+                <Button variant="secondary"
                   type="button"
                   onClick={() => saveMilestones([...milestones, { ...s }])}
-                  className={BUTTON_SECONDARY}
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Add to timeline</span>
-                </button>
+                </Button>
                 <button
                   type="button"
                   onClick={() => setDismissed((d) => [...d, s.id])}
                   aria-label={`Dismiss ${s.label} ${s.date}`}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#94A3B8] hover:bg-[#F1F5F9]"
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#64748B] hover:bg-[#F1F5F9]"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
 
       <div className="space-y-4">
         {grouped.map(({ bucket, entries }) => (
-          <section key={bucket} className="bg-white border border-[#E2E8F0] rounded-[8px]">
+          <Card as="section" key={bucket} >
             <h2
               className={`px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide border-b border-[#E2E8F0] ${BUCKET_TONE[bucket]}`}
             >
               {BUCKET_LABELS[bucket]} <span className="tabular-nums opacity-70">· {entries.length}</span>
             </h2>
             <ul className="divide-y divide-[#F1F5F9]">{entries.map(renderEntry)}</ul>
-          </section>
+          </Card>
         ))}
       </div>
 
       {tenders.length > 1 && (
-        <section className="bg-white border border-[#E2E8F0] rounded-[8px]">
+        <Card as="section" >
           <h2 className="px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-[#475569] border-b border-[#E2E8F0]">
             All tenders by submission date
           </h2>
@@ -406,7 +404,7 @@ export function DeadlinesView({
                     }`}
                   >
                     <span className="min-w-0 flex-1 truncate text-[13px] text-[#0F172A]">
-                      {t.title} <span className="text-[#94A3B8]">({t.refNumber})</span>
+                      {t.title} <span className="text-[#64748B]">({t.refNumber})</span>
                     </span>
                     <span className="text-[12px] tabular-nums text-[#64748B]">{t.deadlineDate}</span>
                     <span
@@ -421,7 +419,7 @@ export function DeadlinesView({
               );
             })}
           </ul>
-        </section>
+        </Card>
       )}
     </div>
   );

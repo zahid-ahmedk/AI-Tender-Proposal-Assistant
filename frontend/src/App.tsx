@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileSearch, Plus } from 'lucide-react';
 import type {
   AnswerLibraryEntry,
@@ -22,17 +22,52 @@ import {
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/OverviewView';
-import { DocumentAnalyzerView } from './components/DocumentAnalyzerView';
-import { ComplianceMatrixView } from './components/ComplianceMatrixView';
-import { AnswerLibraryView } from './components/AnswerLibraryView';
-import { TeamRulesView } from './components/TeamRulesView';
-import { ClarificationsView } from './components/ClarificationsView';
-import { TenderRegisterView } from './components/TenderRegisterView';
-import { DeadlinesView } from './components/DeadlinesView';
-import { DocumentChecklistView } from './components/DocumentChecklistView';
 import { UploadRfpModal } from './components/UploadRfpModal';
+import { Button } from './components/ui/Button';
+import { EmptyState } from './components/ui/EmptyState';
+import { ToastViewport, type ToastItem, type ToastTone } from './components/Toast';
 import { ConfirmDeleteTenderModal } from './components/ConfirmDeleteTenderModal';
 import { removeTenderById } from './utils/tenderActions';
+import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
+
+// Pages other than the landing Overview load on demand, then are warmed up shortly after start.
+const importAnalyzer = () => import('./components/DocumentAnalyzerView');
+const DocumentAnalyzerView = lazy(() => importAnalyzer().then((m) => ({ default: m.DocumentAnalyzerView })));
+const importMatrix = () => import('./components/ComplianceMatrixView');
+const ComplianceMatrixView = lazy(() => importMatrix().then((m) => ({ default: m.ComplianceMatrixView })));
+const importLibrary = () => import('./components/AnswerLibraryView');
+const AnswerLibraryView = lazy(() => importLibrary().then((m) => ({ default: m.AnswerLibraryView })));
+const importTeam = () => import('./components/TeamRulesView');
+const TeamRulesView = lazy(() => importTeam().then((m) => ({ default: m.TeamRulesView })));
+const importClarifications = () => import('./components/ClarificationsView');
+const ClarificationsView = lazy(() => importClarifications().then((m) => ({ default: m.ClarificationsView })));
+const importRegister = () => import('./components/TenderRegisterView');
+const TenderRegisterView = lazy(() => importRegister().then((m) => ({ default: m.TenderRegisterView })));
+const importDeadlines = () => import('./components/DeadlinesView');
+const DeadlinesView = lazy(() => importDeadlines().then((m) => ({ default: m.DeadlinesView })));
+const importChecklist = () => import('./components/DocumentChecklistView');
+const DocumentChecklistView = lazy(() => importChecklist().then((m) => ({ default: m.DocumentChecklistView })));
+const PAGE_PRELOADERS = [
+  importAnalyzer,
+  importMatrix,
+  importLibrary,
+  importTeam,
+  importClarifications,
+  importRegister,
+  importDeadlines,
+  importChecklist,
+];
+
+function ViewFallback() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-4 animate-pulse">
+      <span className="sr-only">Loading…</span>
+      <div className="h-7 w-56 bg-[#E2E8F0] rounded-md" />
+      <div className="h-4 w-80 max-w-full bg-[#E2E8F0] rounded-md" />
+      <div className="h-64 bg-white border border-[#E2E8F0] rounded-[8px]" />
+    </div>
+  );
+}
 
 const STORAGE_KEYS = {
   tenders: 'tenderiq_tenders_v3',
@@ -70,41 +105,45 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     null
   );
   const [globalSearch, setGlobalSearch] = useState('');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Tablet widths (640-1023px) start with the icon rail so content keeps its room.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 640px) and (max-width: 1023px)').matches
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [tenderPendingDeletion, setTenderPendingDeletion] = useState<TenderRecord | null>(null);
   const [storageFull, setStorageFull] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastId = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
 
-  // Sync persisted workspace state
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.tenders, JSON.stringify(tenders));
-      setStorageFull(false);
-    } catch {
-      // Browser storage is full or blocked: tell the user instead of losing data silently.
-      setStorageFull(true);
-    }
-  }, [tenders]);
+  const pushToast = useCallback((message: string, tone: ToastTone = 'success') => {
+    toastId.current += 1;
+    const id = toastId.current;
+    // Keep at most three on screen; the oldest drops off first.
+    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+  }, []);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
+  // A new page should start at the top, not at the previous page's scroll position.
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.library,
-        JSON.stringify(libraryEntries)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [libraryEntries]);
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeView]);
 
+  // Persist workspace state (debounced; flushed when the tab is hidden or closed)
+  useDebouncedLocalStorage(STORAGE_KEYS.tenders, tenders, (ok) => setStorageFull(!ok));
+  useDebouncedLocalStorage(STORAGE_KEYS.library, libraryEntries);
+  useDebouncedLocalStorage(STORAGE_KEYS.rules, riskRules);
+
+  // Warm the other pages once the app is idle so navigation doesn't wait on the network.
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.rules, JSON.stringify(riskRules));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [riskRules]);
+    const timer = window.setTimeout(() => PAGE_PRELOADERS.forEach((load) => void load()), 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const activeTender = useMemo(
     () => tenders.find((t) => t.id === activeTenderId) ?? tenders[0],
@@ -176,11 +215,13 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   const handleConfirmDeleteTender = () => {
     if (!tenderPendingDeletion) return;
+    const deletedTitle = tenderPendingDeletion.title;
     const result = removeTenderById(tenders, tenderPendingDeletion.id, activeTenderId);
     setTenders(result.tenders);
     setActiveTenderId(result.activeTenderId);
     setSelectedRequirementId(null);
     setTenderPendingDeletion(null);
+    pushToast(`Deleted "${deletedTitle}"`, 'info');
   };
 
   const handleSubmitNewRfp = (input: UploadRfpInput) => {
@@ -189,6 +230,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     setActiveTenderId(newTender.id);
     setSelectedRequirementId(newTender.requirements[0]?.id ?? null);
     setActiveView('analyzer');
+    pushToast(
+      `Analyzed "${newTender.title}": ${newTender.requirements.length} requirements extracted`
+    );
   };
 
   const rescanTenderById = (tender: TenderRecord): TenderRecord => ({
@@ -204,6 +248,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   const handleRescanAllTenders = () => {
     setTenders((prev) => prev.map((t) => rescanTenderById(t)));
+    pushToast('Risk rules applied to all tenders');
   };
 
   const triggerCsvDownload = (csvContent: string, fileName: string) => {
@@ -216,6 +261,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    pushToast(`Exported ${fileName}`);
   };
 
   const handleExportTenderCsv = (tender: TenderRecord) => {
@@ -305,8 +351,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           </div>
         )}
 
-        <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className="p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto">
+          <div key={activeView} className="tiq-view-in p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+            <Suspense fallback={<ViewFallback />}>
             {activeView === 'overview' && (
               <OverviewView
                 tenders={tenders}
@@ -338,26 +385,18 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
                   onUseLibraryEntry={handleUseLibraryEntry}
                 />
               ) : (
-                <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-12 text-center max-w-lg mx-auto mt-8">
-                  <FileSearch
-                    className="w-9 h-9 text-[#94A3B8] mx-auto mb-3"
-                    aria-hidden="true"
-                  />
-                  <h2 className="text-[16px] font-semibold text-[#0F172A]">
-                    No RFP documents uploaded yet
-                  </h2>
-                  <p className="text-[13px] text-[#64748B] mt-1">
-                    Upload a tender package (PDF, DOCX or XLSX) to extract requirements and flag risks.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setUploadModalOpen(true)}
-                    className="mt-4 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>Upload RFP</span>
-                  </button>
-                </div>
+                <EmptyState
+                  size="page"
+                  icon={FileSearch}
+                  title="No RFP documents uploaded yet"
+                  description="Upload a tender package (PDF, DOCX or XLSX) to extract requirements and flag risks."
+                  action={
+                    <Button onClick={() => setUploadModalOpen(true)}>
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>Upload RFP</span>
+                    </Button>
+                  }
+                />
               ))}
 
             {activeView === 'matrix' && (
@@ -441,6 +480,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
                 onRescanAll={handleRescanAllTenders}
               />
             )}
+            </Suspense>
           </div>
         </main>
       </div>
@@ -456,6 +496,8 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
         onClose={() => setUploadModalOpen(false)}
         onSubmitRfp={handleSubmitNewRfp}
       />
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

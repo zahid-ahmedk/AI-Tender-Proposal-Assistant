@@ -9,6 +9,7 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { SourceBlock, UploadRfpInput } from '../types/tender';
 import { validateUploadForm, type UploadField } from '../utils/rfpAnalyzer';
 import {
@@ -60,6 +61,8 @@ export function UploadRfpModal({
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileId = useRef(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(open, onClose, dialogRef);
 
   if (!open) return null;
 
@@ -216,7 +219,7 @@ export function UploadRfpModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-2xl bg-white border border-[#E2E8F0] rounded-[12px] shadow-[0_10px_25px_-5px_rgba(15,23,42,0.08),0_4px_10px_-2px_rgba(15,23,42,0.04)] overflow-hidden max-h-[90vh] flex flex-col">
+      <div ref={dialogRef} className="relative z-10 w-full max-w-2xl bg-white border border-[#E2E8F0] rounded-[12px] shadow-[0_10px_25px_-5px_rgba(15,23,42,0.08),0_4px_10px_-2px_rgba(15,23,42,0.04)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-4 shrink-0">
           <div>

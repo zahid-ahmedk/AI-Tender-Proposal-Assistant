@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { TenderRecord } from '../types/tender';
 
 interface ConfirmDeleteTenderModalProps {
@@ -15,21 +16,15 @@ export function ConfirmDeleteTenderModal({
   onConfirm,
 }: ConfirmDeleteTenderModalProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!tender) return;
-    cancelRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tender, onCancel]);
+  useDialogFocus(tender !== null, onCancel, dialogRef, cancelRef);
 
   if (!tender) return null;
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="alertdialog"
       aria-modal="true"

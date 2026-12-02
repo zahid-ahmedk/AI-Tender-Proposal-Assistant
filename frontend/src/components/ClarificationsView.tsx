@@ -24,11 +24,12 @@ import {
   setClarificationStatus,
 } from '../utils/clarifications';
 import {
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
   NoTenderState,
   TenderContextBar,
 } from './TenderContextBar';
+import { EmptyState } from './ui/EmptyState';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 
 interface ClarificationsViewProps {
   tenders: TenderRecord[];
@@ -55,7 +56,7 @@ const PRIORITY_CLASSES: Record<RiskSeverity, string> = {
 };
 
 const FIELD =
-  'w-full bg-white border border-[#E2E8F0] rounded-[6px] px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
+  'w-full bg-white border border-[#E2E8F0] rounded-[6px] px-2.5 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
 const SELECT =
   'h-8 pl-2 pr-7 bg-white border border-[#E2E8F0] rounded-[6px] text-[12.5px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]';
 
@@ -69,10 +70,10 @@ function SummaryTile({
   tone: string;
 }) {
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-[8px] px-4 py-3">
+    <Card className="px-4 py-3">
       <p className="text-[12px] text-[#64748B]">{label}</p>
       <p className={`text-[24px] font-semibold tabular-nums leading-tight mt-0.5 ${tone}`}>{value}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -166,19 +167,18 @@ export function ClarificationsView({
   return (
     <div className="space-y-5 max-w-[1200px] mx-auto">
       <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
-        <button
+        <Button variant="secondary"
           type="button"
           onClick={handleExport}
           disabled={items.length === 0}
-          className={`${BUTTON_SECONDARY} disabled:opacity-50 disabled:cursor-not-allowed`}
         >
           <Download className="w-4 h-4" aria-hidden="true" />
           <span>Export CSV</span>
-        </button>
-        <button type="button" onClick={() => setShowForm((v) => !v)} className={BUTTON_PRIMARY}>
+        </Button>
+        <Button type="button" onClick={() => setShowForm((v) => !v)} >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>New clarification</span>
-        </button>
+        </Button>
       </TenderContextBar>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -189,9 +189,9 @@ export function ClarificationsView({
       </div>
 
       {showForm && (
-        <form
+        <Card as="form"
           onSubmit={handleAdd}
-          className="bg-white border border-[#E2E8F0] rounded-[8px] p-4 space-y-3"
+          className="p-4 space-y-3"
         >
           <label htmlFor="new-clarification" className="text-[13px] font-semibold text-[#0F172A]">
             Question for the client
@@ -230,22 +230,21 @@ export function ClarificationsView({
               ))}
             </select>
             <div className="flex-1" />
-            <button type="button" onClick={() => setShowForm(false)} className={BUTTON_SECONDARY}>
+            <Button variant="secondary" type="button" onClick={() => setShowForm(false)} >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={!question.trim()}
-              className={`${BUTTON_PRIMARY} disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               Add clarification
-            </button>
+            </Button>
           </div>
-        </form>
+        </Card>
       )}
 
       {suggestions.length > 0 && (
-        <section className="bg-white border border-[#E2E8F0] rounded-[8px]">
+        <Card as="section" >
           <button
             type="button"
             onClick={() => setShowSuggestions((v) => !v)}
@@ -279,7 +278,7 @@ export function ClarificationsView({
                       {s.reason}
                     </p>
                   </div>
-                  <button
+                  <Button variant="secondary"
                     type="button"
                     onClick={() =>
                       save([
@@ -294,11 +293,10 @@ export function ClarificationsView({
                         }),
                       ])
                     }
-                    className={BUTTON_SECONDARY}
                   >
                     <MessageSquarePlus className="w-4 h-4" aria-hidden="true" />
                     <span>Add</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
               {suggestions.length > 8 && (
@@ -308,7 +306,7 @@ export function ClarificationsView({
               )}
             </ul>
           )}
-        </section>
+        </Card>
       )}
 
       {items.length > 0 && (
@@ -339,13 +337,11 @@ export function ClarificationsView({
       )}
 
       {items.length === 0 ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-10 text-center">
-          <MessageSquarePlus className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">No clarifications yet</h2>
-          <p className="text-[13px] text-[#64748B] mt-1">
-            Add a question for the client, or pick one from the suggested clauses.
-          </p>
-        </div>
+        <EmptyState
+          icon={MessageSquarePlus}
+          title="No clarifications yet"
+          description="Add a question for the client, or pick one from the suggested clauses."
+        />
       ) : visible.length === 0 ? (
         <p className="text-[13px] text-[#64748B] px-1">No clarifications with this status.</p>
       ) : (
@@ -353,7 +349,7 @@ export function ClarificationsView({
           {visible.map((c) => {
             const hasReply = c.status !== 'draft';
             return (
-              <li key={c.id} className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
+              <Card as="li" key={c.id} className="p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-semibold text-[#0F172A] tabular-nums">{c.ref}</span>
                   <span
@@ -394,7 +390,7 @@ export function ClarificationsView({
                     type="button"
                     onClick={() => save(items.filter((x) => x.id !== c.id))}
                     aria-label={`Delete ${c.ref}`}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#94A3B8] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#64748B] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -464,7 +460,7 @@ export function ClarificationsView({
                     {c.answeredAt && ` · Answered ${c.answeredAt}`}
                   </span>
                 </div>
-              </li>
+              </Card>
             );
           })}
         </ul>

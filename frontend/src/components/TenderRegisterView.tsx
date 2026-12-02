@@ -13,11 +13,11 @@ import {
 } from '../utils/tenderRegister';
 import { formatFileSize } from '../utils/documentParser';
 import {
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
   NoTenderState,
   TenderContextBar,
 } from './TenderContextBar';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 
 interface TenderRegisterViewProps {
   tenders: TenderRecord[];
@@ -46,7 +46,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-white border border-[#E2E8F0] rounded-[8px]">
+    <Card as="section" >
       <div className="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-[14px] font-semibold text-[#0F172A]">{title}</h2>
@@ -55,7 +55,7 @@ function Section({
         {actions}
       </div>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -109,14 +109,14 @@ export function TenderRegisterView({
   return (
     <div className="space-y-5 max-w-[1200px] mx-auto">
       <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
-        <button
+        <Button variant="secondary"
           type="button"
           onClick={() => onDeleteTender(tender.id)}
-          className={`${BUTTON_SECONDARY} hover:!bg-[#FFF1F2] hover:!border-[#FECDD3] hover:text-[#BE123C]`}
+          className="hover:!bg-[#FFF1F2] hover:!border-[#FECDD3] hover:text-[#BE123C]"
         >
           <Trash2 className="w-4 h-4" aria-hidden="true" />
           <span>Delete tender</span>
-        </button>
+        </Button>
       </TenderContextBar>
 
       <Section
@@ -143,7 +143,7 @@ export function TenderRegisterView({
                     )}
                   </>
                 ) : (
-                  <p className="text-[13px] text-[#94A3B8]">Not stated in the tender text</p>
+                  <p className="text-[13px] text-[#64748B]">Not stated in the tender text</p>
                 )}
               </dd>
             </div>
@@ -164,11 +164,11 @@ export function TenderRegisterView({
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="text-[11.5px] uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0]">
-                  <th className="px-4 py-2 font-semibold">File</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 font-semibold">Size</th>
-                  <th className="px-4 py-2 font-semibold">Pages</th>
-                  <th className="px-4 py-2 font-semibold">Covers</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">File</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Type</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Size</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Pages</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Covers</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
@@ -207,7 +207,7 @@ export function TenderRegisterView({
             : `${missing.length} ${missing.length === 1 ? 'item' : 'items'} outstanding. Update status on the Document Checklist.`
         }
         actions={
-          <button
+          <Button variant="secondary"
             type="button"
             disabled={missing.length === 0}
             onClick={() =>
@@ -216,11 +216,10 @@ export function TenderRegisterView({
                 `tenderiq-missing-documents-${tender.refNumber}.csv`
               )
             }
-            className={`${BUTTON_SECONDARY} disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span>Export CSV</span>
-          </button>
+          </Button>
         }
       >
         {missing.length > 0 && (
@@ -228,11 +227,11 @@ export function TenderRegisterView({
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="text-[11.5px] uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0]">
-                  <th className="px-4 py-2 font-semibold">Document</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">Owner</th>
-                  <th className="px-4 py-2 font-semibold">Source</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Document</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Type</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Status</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Owner</th>
+                  <th scope="col" className="px-4 py-2 font-semibold">Source</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
@@ -260,7 +259,7 @@ export function TenderRegisterView({
                           {row.pageNumber ? ` · p. ${row.pageNumber}` : ''}
                         </button>
                       ) : (
-                        <span className="text-[#94A3B8]">Standard item</span>
+                        <span className="text-[#64748B]">Standard item</span>
                       )}
                     </td>
                   </tr>
@@ -305,14 +304,13 @@ export function TenderRegisterView({
                   {signOff.note && ` ${signOff.note}`}
                 </p>
               </div>
-              <button
+              <Button variant="secondary"
                 type="button"
                 onClick={() => onUpdateTender(tender.id, { signOff: undefined })}
-                className={BUTTON_SECONDARY}
               >
                 <Undo2 className="w-4 h-4" aria-hidden="true" />
                 <span>Withdraw sign-off</span>
-              </button>
+              </Button>
             </div>
           ) : (
             <form onSubmit={handleSignOff} className="flex flex-wrap items-end gap-3">
@@ -351,10 +349,10 @@ export function TenderRegisterView({
                   className={FIELD}
                 />
               </div>
-              <button type="submit" className={BUTTON_PRIMARY}>
+              <Button type="submit" >
                 <BadgeCheck className="w-4 h-4" aria-hidden="true" />
                 <span>Sign off</span>
-              </button>
+              </Button>
               {error && (
                 <p role="alert" className="w-full text-[12.5px] text-[#BE123C]">
                   {error}

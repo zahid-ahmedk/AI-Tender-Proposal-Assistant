@@ -1,4 +1,4 @@
-﻿﻿import React, { useState } from 'react';
+﻿﻿import React, { useRef, useState } from 'react';
 import {
   LayoutDashboard,
   FileSearch,
@@ -11,10 +11,10 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   LogOut,
   X,
 } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { AppView } from '../types/tender';
 
 interface SidebarProps {
@@ -81,6 +81,9 @@ export function Sidebar({
   activeTendersCount,
   onSignOut,
 }: SidebarProps) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(mobileOpen, onCloseMobile, drawerRef);
+
   // Groups the user has folded. The group holding the active page is never hidden.
   const [foldedGroups, setFoldedGroups] = useState<string[]>([]);
   const toggleGroup = (id: string) =>
@@ -104,7 +107,7 @@ export function Sidebar({
           aria-label="TenderIQ Home"
         >
           <span className="w-7 h-7 rounded-md bg-white flex items-center justify-center shrink-0 overflow-hidden">
-            <img src="/logo.jpeg" alt="TenderIQ" className="w-5 h-5 object-contain" />
+            <img src="/logo.svg" alt="TenderIQ" className="w-5 h-5 object-contain" />
           </span>
           {!isCompact && (
             <span
@@ -116,26 +119,16 @@ export function Sidebar({
           )}
         </button>
 
-        {isMobileDrawer ? (
+        {isMobileDrawer && (
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="p-1.5 rounded-md text-blue-100 hover:text-white hover:bg-white/10 transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
-        ) : !isCompact ? (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-white/40 text-white hover:bg-white/15 hover:border-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-          </button>
-        ) : null}
+        )}
       </div>
 
       {/* Primary Navigation */}
@@ -158,7 +151,7 @@ export function Sidebar({
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={!folded}
                   aria-controls={listId}
-                  className="group/heading w-full flex items-center justify-between px-2.5 pb-1.5 text-[10.5px] font-semibold tracking-[0.08em] uppercase text-blue-200/80 hover:text-white transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="group/heading w-full flex items-center justify-between px-2.5 pb-1.5 text-[10.5px] font-semibold tracking-[0.08em] uppercase text-blue-50 hover:text-white transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <span>{group.label}</span>
                   <ChevronDown
@@ -215,7 +208,7 @@ export function Sidebar({
                               className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded ${
                                 item.id === 'matrix' && highRiskCount > 0
                                   ? 'bg-rose-500 text-white'
-                                  : 'text-blue-100'
+                                  : 'text-blue-50'
                               }`}
                             >
                               {countLabel}
@@ -232,7 +225,7 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Footer: Sign Out, and the expand button when compact */}
+      {/* Footer: Sign Out */}
       <div className="px-2.5 py-2 border-t border-white/15 shrink-0 space-y-1">
         {onSignOut && (
           <button
@@ -251,19 +244,6 @@ export function Sidebar({
             {!isCompact && <span className="truncate">Sign Out</span>}
           </button>
         )}
-        {!isMobileDrawer && isCompact && (
-          <div className="flex justify-center pt-1">
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-white/40 text-white hover:bg-white/15 hover:border-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -271,18 +251,38 @@ export function Sidebar({
   return (
     <>
       {/* Desktop & Tablet Locked Sidebar */}
-      <aside
-        aria-label="Primary Sidebar"
-        className={`hidden sm:block shrink-0 h-screen overflow-hidden border-r border-[#1E40AF] transition-[width] duration-200 ${
-          collapsed ? 'w-[64px]' : 'w-[240px]'
-        }`}
-      >
-        {renderNavContent(collapsed, false)}
-      </aside>
+      <div className="relative hidden sm:block shrink-0 h-screen">
+        <aside
+          id="primary-sidebar"
+          aria-label="Primary Sidebar"
+          className={`h-full overflow-hidden border-r border-[#1E40AF] transition-[width] duration-200 ${
+            collapsed ? 'w-[64px]' : 'w-[240px]'
+          }`}
+        >
+          {renderNavContent(collapsed, false)}
+        </aside>
+
+        {/* The only collapse / expand control: always on the sidebar edge, level with the logo */}
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          aria-controls="primary-sidebar"
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="absolute top-3.5 -right-3.5 z-40 w-7 h-7 inline-flex items-center justify-center rounded-full bg-white text-[#2563EB] border border-[#DBEAFE] shadow-[0_2px_8px_rgba(15,23,42,0.18)] hover:bg-[#2563EB] hover:text-white hover:border-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+        >
+          <ChevronLeft
+            className={`w-4 h-4 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
 
       {/* Mobile Slide-Over Drawer (< 640px) */}
       {mobileOpen && (
         <div
+          ref={drawerRef}
           className="fixed inset-0 z-50 sm:hidden flex"
           role="dialog"
           aria-modal="true"

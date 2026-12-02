@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
   --color-canvas: #f8fafc;
   --color-surface: #ffffff;
@@ -15,9 +15,35 @@
   --color-ink-body: #475569;
   --color-ink-muted: #64748b;
   --color-border-hairline: #e2e8f0;
+
+  /* Semantic status colors (text / soft background / border) */
+  --color-success: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-danger: #be123c;
+  --color-danger-soft: #fff1f2;
+  --color-danger-border: #fecdd3;
+  --color-info: #1d4ed8;
+  --color-info-soft: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  /* Radius scale from docs/design-system.md */
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-modal: 12px;
 }
 
 @layer base {
+  /* Visible keyboard focus everywhere. Components that set their own
+     focus ring (focus:ring-*, focus-visible:ring-*) override this. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
@@ -72,6 +98,17 @@
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(14px, -10px) scale(1.06); }
 }
+/* App shell: page change fade and toast entrance (also covered by the reduced-motion rule below) */
+@keyframes tiq-view-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes tiq-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+/* "backwards" fill: no transform is left behind after the animation ends */
+.tiq-view-in { animation: tiq-view-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.tiq-toast-in { animation: tiq-toast-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
 .tiq-fade-up { animation: tiq-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0s); }
 .tiq-pop-in { animation: tiq-pop-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0s); }
 .tiq-float { animation: tiq-float 6s ease-in-out infinite; animation-delay: var(--d, 0s); }

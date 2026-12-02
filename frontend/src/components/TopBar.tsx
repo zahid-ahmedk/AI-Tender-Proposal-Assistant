@@ -1,6 +1,7 @@
 import React from 'react';
 import { Menu, Search, Plus } from 'lucide-react';
 import type { AppView } from '../types/tender';
+import { Button } from './ui/Button';
 
 interface TopBarProps {
   activeView: AppView;
@@ -84,14 +85,10 @@ export function TopBar({
           />
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenUploadModal}
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#004AC6] text-white text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
-        >
+        <Button onClick={onOpenUploadModal}>
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Upload RFP</span>
-        </button>
+        </Button>
       </div>
     </header>
   );

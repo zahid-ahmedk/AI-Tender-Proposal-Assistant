@@ -26,6 +26,8 @@ import {
   RiskSeverityBadge,
   TenderStageBadge,
 } from './StatusBadge';
+import { Card } from './ui/Card';
+import { AnimatedNumber, KpiCard } from './ui/KpiCard';
 
 interface OverviewViewProps {
   tenders: TenderRecord[];
@@ -35,6 +37,30 @@ interface OverviewViewProps {
   onOpenUploadModal: () => void;
   onViewAllEscalations: () => void;
   onDeleteTender: (tenderId: string) => void;
+}
+
+const STAGE_META: Array<{ stage: TenderStage; label: string; bar: string }> = [
+  { stage: 'High Risk', label: 'high risk', bar: 'bg-[#F43F5E]' },
+  { stage: 'In Review', label: 'in review', bar: 'bg-[#F59E0B]' },
+  { stage: 'Ready to Submit', label: 'ready', bar: 'bg-[#10B981]' },
+  { stage: 'Extracting', label: 'extracting', bar: 'bg-[#2563EB]' },
+];
+
+/** One segment per pipeline stage, sized by tender count. The summary text carries the same numbers. */
+function PipelineBar({ counts }: { counts: Record<TenderStage, number> }) {
+  const parts = STAGE_META.filter((m) => counts[m.stage] > 0);
+  if (parts.length === 0) return null;
+  return (
+    <div
+      role="img"
+      aria-label={`Pipeline: ${parts.map((m) => `${counts[m.stage]} ${m.label}`).join(', ')}`}
+      className="flex h-[6px] gap-0.5 rounded-full overflow-hidden"
+    >
+      {parts.map((m) => (
+        <div key={m.stage} className={`${m.bar} h-full`} style={{ flexGrow: counts[m.stage], flexBasis: 0 }} />
+      ))}
+    </div>
+  );
 }
 
 type StageFilter = 'All' | TenderStage;
@@ -53,7 +79,28 @@ export function OverviewView({
   const [sortBy, setSortBy] = useState<SortField>('deadline');
 
   const portfolio = useMemo(() => calculatePortfolioMetrics(tenders), [tenders]);
-  const hasWinEstimates = tenders.some((t) => t.winProbability !== null);
+  const estimatedCount = tenders.filter((t) => t.winProbability !== null).length;
+  const hasWinEstimates = estimatedCount > 0;
+
+  const stageCounts = useMemo(() => {
+    const counts: Record<TenderStage, number> = {
+      'High Risk': 0,
+      'In Review': 0,
+      'Ready to Submit': 0,
+      Extracting: 0,
+    };
+    for (const t of tenders) counts[getTenderStats(t).stage] += 1;
+    return counts;
+  }, [tenders]);
+  const pipelineSummary = STAGE_META.filter((m) => stageCounts[m.stage] > 0)
+    .map((m) => `${stageCounts[m.stage]} ${m.label}`)
+    .join(' · ');
+
+  const nextDeadline = useMemo(() => {
+    const upcoming = tenders.filter((t) => getDaysRemaining(t.deadlineDate) >= 0);
+    if (upcoming.length === 0) return null;
+    return upcoming.reduce((a, b) => (getDaysRemaining(a.deadlineDate) <= getDaysRemaining(b.deadlineDate) ? a : b));
+  }, [tenders]);
 
   const enrichedTenders = useMemo(() => {
     const query = globalSearch.trim().toLowerCase();
@@ -126,10 +173,11 @@ export function OverviewView({
       {/* Page Heading */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand mb-1">Dashboard</div>
           <h1 className="text-[24px] leading-[32px] font-semibold tracking-[-0.015em] text-[#0F172A]">
             Tender Pipeline Overview
           </h1>
-          <p className="text-[14px] text-[#475569] mt-1">
+          <p className="text-[14px] text-[#475569] mt-1 max-w-[65ch]">
             Monitor active procurement bids, automated compliance readiness, and legal redline blockers.
           </p>
         </div>
@@ -138,92 +186,67 @@ export function OverviewView({
         </div>
       </div>
 
-      {/* 4-Column Flat KPI Strip */}
+      {/* KPI strip */}
       <section
         aria-label="Portfolio summary metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
-          <div className="text-[12px] font-medium text-[#64748B]">
-            Active Tenders
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[#0F172A] tabular-nums">
-              {portfolio.activeTendersCount}
-            </span>
-            <span className="text-[12px] text-[#475569] tabular-nums">
-              {formatCurrencyCompact(portfolio.totalPipelineValue)} gross
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
-          <div className="text-[12px] font-medium text-[#64748B]">
-            Weighted Pipeline Value
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[#0F172A] tabular-nums">
-              {hasWinEstimates ? formatCurrencyCompact(portfolio.weightedPipelineValue) : '—'}
-            </span>
-            <span
-              className={`text-[12px] font-medium tabular-nums ${
-                hasWinEstimates ? 'text-[#047857]' : 'text-[#64748B]'
-              }`}
+        <KpiCard
+          label="Active Tenders"
+          value={<AnimatedNumber value={portfolio.activeTendersCount} />}
+          aside={`${formatCurrencyCompact(portfolio.totalPipelineValue)} gross`}
+          visual={<PipelineBar counts={stageCounts} />}
+          footer={pipelineSummary || 'No tenders yet'}
+        />
+        <KpiCard
+          label="Weighted Pipeline Value"
+          value={hasWinEstimates ? formatCurrencyCompact(portfolio.weightedPipelineValue) : '—'}
+          aside={hasWinEstimates ? 'Win-adjusted' : 'Not estimated'}
+          asideTone={hasWinEstimates ? 'success' : 'muted'}
+          footer={`${estimatedCount} of ${tenders.length} ${tenders.length === 1 ? 'tender' : 'tenders'} estimated`}
+        />
+        <KpiCard
+          label="Avg. Compliance Score"
+          value={<AnimatedNumber value={portfolio.averageComplianceScore} suffix="%" />}
+          visual={
+            <div
+              className="h-[6px] bg-[#E2E8F0] rounded-full overflow-hidden"
+              role="progressbar"
+              aria-valuenow={portfolio.averageComplianceScore}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Average compliance score"
             >
-              {hasWinEstimates ? 'Win-adjusted' : 'Not estimated'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
-          <div className="text-[12px] font-medium text-[#64748B]">
-            Avg. Compliance Score
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[#0F172A] tabular-nums">
-              {portfolio.averageComplianceScore}%
-            </span>
-            <div className="w-24 h-[6px] bg-[#E2E8F0] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#2563EB] rounded-full transition-all duration-200"
                 style={{ width: `${portfolio.averageComplianceScore}%` }}
               />
             </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
-          <div className="text-[12px] font-medium text-[#64748B]">
-            Due Within 7 Days
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[#0F172A] tabular-nums">
-              {portfolio.deadlinesWithin7Days}
-            </span>
-            <span className="text-[12px] font-medium text-[#BE123C] tabular-nums">
-              {portfolio.totalHighRiskFlags} high-risk {portfolio.totalHighRiskFlags === 1 ? 'flag' : 'flags'}
-            </span>
-          </div>
-        </div>
+          }
+          footer={`Across ${portfolio.activeTendersCount} ${portfolio.activeTendersCount === 1 ? 'tender' : 'tenders'}`}
+        />
+        <KpiCard
+          label="Due Within 7 Days"
+          value={<AnimatedNumber value={portfolio.deadlinesWithin7Days} />}
+          aside={`${portfolio.totalHighRiskFlags} high-risk ${portfolio.totalHighRiskFlags === 1 ? 'flag' : 'flags'}`}
+          asideTone="danger"
+          footer={nextDeadline ? `Next: ${formatDeadlineLabel(nextDeadline.deadlineDate)}` : 'No upcoming deadlines'}
+        />
       </section>
 
       {/* Main 12-Column Grid: 8/4 Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left 8 Columns: Active Tenders Compact Data Table */}
-        <section
-          aria-label="Active tenders table"
-          className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-[8px] overflow-hidden"
-        >
+        <Card as="section" aria-label="Active tenders table" className="lg:col-span-8 overflow-hidden">
           <div className="px-4 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-0.5 bg-[#F1F5F9] rounded-[6px]" role="tablist" aria-label="Filter tenders by status">
+            <div className="flex items-center gap-1 p-0.5 bg-[#F1F5F9] rounded-[6px]" role="group" aria-label="Filter tenders by status">
               {filterTabs.map((tab) => {
                 const active = stageFilter === tab;
                 return (
                   <button
                     key={tab}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    aria-pressed={active}
                     onClick={() => setStageFilter(tab)}
                     className={`px-2.5 py-1 text-[12px] font-medium rounded-[4px] whitespace-nowrap shrink-0 transition-colors ${
                       active
@@ -280,22 +303,22 @@ export function OverviewView({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                    <th className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                    <th scope="col" className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                       Tender &amp; Authority
                     </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
+                    <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
                       Value
                     </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                    <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                       Compliance
                     </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                    <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                       Deadline
                     </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                    <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                       Status
                     </th>
-                    <th className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
+                    <th scope="col" className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
                       Action
                     </th>
                   </tr>
@@ -379,7 +402,7 @@ export function OverviewView({
                             onClick={() => onDeleteTender(tender.id)}
                             aria-label={`Delete ${tender.title}`}
                             title="Delete tender"
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
+                            className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -391,12 +414,13 @@ export function OverviewView({
               </table>
             </div>
           )}
-        </section>
+        </Card>
 
         {/* Right 4 Columns: Priority Risk & Deadline Queue */}
-        <section
+        <Card
+          as="section"
           aria-label="Priority risk and deadline queue"
-          className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-[8px] overflow-hidden"
+          className="lg:col-span-4 overflow-hidden"
         >
           <div className="px-4 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -465,7 +489,7 @@ export function OverviewView({
               </div>
             </>
           )}
-        </section>
+        </Card>
       </div>
     </div>
   );

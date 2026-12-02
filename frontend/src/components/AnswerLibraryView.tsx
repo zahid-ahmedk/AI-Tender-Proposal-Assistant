@@ -6,6 +6,9 @@ import type {
   TeamMember,
 } from '../types/tender';
 import { validateLibraryEntry } from '../utils/rfpAnalyzer';
+import { Button } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
+import { Card } from './ui/Card';
 
 interface AnswerLibraryViewProps {
   entries: AnswerLibraryEntry[];
@@ -108,24 +111,22 @@ export function AnswerLibraryView({
           </p>
         </div>
 
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setShowCreateForm((v) => !v);
             setErrors({});
           }}
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>New Library Entry</span>
-        </button>
+        </Button>
       </div>
 
       {/* Inline Create Form */}
       {showCreateForm && (
-        <section
+        <Card as="section"
           aria-label="Create new answer library entry"
-          className="bg-white border border-[#E2E8F0] rounded-[8px] p-5"
+          className="p-5"
         >
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[16px] font-semibold text-[#0F172A]">
@@ -264,22 +265,21 @@ export function AnswerLibraryView({
               </button>
             </div>
           </form>
-        </section>
+        </Card>
       )}
 
       {/* Category Filter Bar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div
           className="flex items-center gap-1 p-0.5 bg-[#E2E8F0]/70 rounded-[6px]"
-          role="tablist"
+          role="group"
           aria-label="Filter answer library by category"
         >
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
-              role="tab"
-              aria-selected={categoryFilter === cat}
+              aria-pressed={categoryFilter === cat}
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1 text-[12px] font-medium rounded-[4px] whitespace-nowrap shrink-0 transition-colors ${
                 categoryFilter === cat
@@ -299,21 +299,17 @@ export function AnswerLibraryView({
 
       {/* Library Grid */}
       {filteredEntries.length === 0 ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-10 text-center">
-          <BookOpenCheck className="w-8 h-8 text-[#94A3B8] mx-auto mb-2.5" aria-hidden="true" />
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">
-            No library clauses found
-          </h2>
-          <p className="text-[13px] text-[#64748B] mt-1">
-            Try clearing your search or add a new approved response clause.
-          </p>
-        </div>
+        <EmptyState
+          icon={BookOpenCheck}
+          title="No library clauses found"
+          description="Try clearing your search or add a new approved response clause."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredEntries.map((entry) => (
-            <article
+            <Card as="article"
               key={entry.id}
-              className="bg-white border border-[#E2E8F0] rounded-[8px] p-5 flex flex-col justify-between gap-4"
+              className="p-5 flex flex-col justify-between gap-4"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -372,7 +368,7 @@ export function AnswerLibraryView({
                   )}
                 </button>
               </div>
-            </article>
+            </Card>
           ))}
         </div>
       )}

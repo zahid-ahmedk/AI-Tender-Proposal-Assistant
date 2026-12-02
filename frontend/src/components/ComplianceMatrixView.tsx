@@ -11,6 +11,8 @@ import {
   ComplianceProgressBar,
   RiskSeverityBadge,
 } from './StatusBadge';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 
 const STATUS_SELECT_STYLES: Record<ComplianceStatus, string> = {
   compliant: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
@@ -18,6 +20,46 @@ const STATUS_SELECT_STYLES: Record<ComplianceStatus, string> = {
   high_risk: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
   processing: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
 };
+
+/** Changing status also resets the risk level to match. */
+function statusPatch(next: ComplianceStatus): Partial<RequirementItem> {
+  return {
+    status: next,
+    riskSeverity: next === 'high_risk' ? 'High' : next === 'compliant' ? 'Low' : 'Medium',
+  };
+}
+
+function StatusSelect({
+  requirement,
+  idPrefix,
+  className,
+  onChange,
+}: {
+  requirement: RequirementItem;
+  idPrefix: string;
+  className: string;
+  onChange: (next: ComplianceStatus) => void;
+}) {
+  const id = `${idPrefix}-${requirement.id}`;
+  return (
+    <>
+      <label htmlFor={id} className="sr-only">
+        Change status for {requirement.clauseRef}
+      </label>
+      <select
+        id={id}
+        value={requirement.status}
+        onChange={(e) => onChange(e.target.value as ComplianceStatus)}
+        className={`border rounded-[6px] text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer ${STATUS_SELECT_STYLES[requirement.status]} ${className}`}
+      >
+        <option value="compliant">Compliant</option>
+        <option value="pending">Pending Review</option>
+        <option value="high_risk">High Risk</option>
+        <option value="processing">Processing</option>
+      </select>
+    </>
+  );
+}
 
 interface ComplianceMatrixViewProps {
   tenders: TenderRecord[];
@@ -174,7 +216,7 @@ export function ComplianceMatrixView({
       </div>
 
       {/* Summary Bar */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-wrap items-center justify-between gap-4">
+      <Card as="section" className="p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
@@ -202,10 +244,10 @@ export function ComplianceMatrixView({
           </span>
           <ComplianceProgressBar percentage={summary.pct} widthClass="w-32" />
         </div>
-      </section>
+      </Card>
 
       {/* Filters & Bulk Toolbar */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[8px] overflow-hidden">
+      <Card as="section" className="overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <label htmlFor="matrix-tender-filter" className="sr-only">
@@ -249,7 +291,7 @@ export function ComplianceMatrixView({
 
             <div
               className="flex items-center gap-1 p-0.5 bg-[#F1F5F9] rounded-[6px]"
-              role="tablist"
+              role="group"
               aria-label="Filter matrix by compliance status"
             >
               {(
@@ -263,8 +305,7 @@ export function ComplianceMatrixView({
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={statusFilter === tab.id}
+                  aria-pressed={statusFilter === tab.id}
                   onClick={() => {
                     setStatusFilter(tab.id);
                     setSelectedIds([]);
@@ -282,21 +323,21 @@ export function ComplianceMatrixView({
           </div>
 
           {selectedIds.length > 0 && (
-            <div className="flex items-center gap-2 bg-[#EFF6FF] border border-[#BFDBFE] rounded-[6px] px-2.5 py-1">
+            <div className="flex flex-wrap items-center gap-2 bg-[#EFF6FF] border border-[#BFDBFE] rounded-[6px] px-2.5 py-1">
               <span className="text-[12px] font-semibold text-[#1D4ED8] tabular-nums whitespace-nowrap">
                 {selectedIds.length} selected
               </span>
               <button
                 type="button"
                 onClick={() => handleBulkStatus('compliant')}
-                className="h-7 px-2 rounded-[4px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12px] font-medium whitespace-nowrap"
+                className="h-8 px-2.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12px] font-medium whitespace-nowrap"
               >
                 Mark Compliant
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkStatus('pending')}
-                className="h-7 px-2 rounded-[4px] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] text-[12px] font-medium whitespace-nowrap"
+                className="h-8 px-2.5 rounded-[6px] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#0F172A] text-[12px] font-medium whitespace-nowrap"
               >
                 Mark Pending Review
               </button>
@@ -326,11 +367,13 @@ export function ComplianceMatrixView({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Desktop: dense table */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                  <th className="py-2.5 pl-4 pr-2 w-10">
+                  <th scope="col" className="py-2.5 pl-4 pr-2 w-10">
                     <input
                       type="checkbox"
                       checked={allVisibleSelected}
@@ -339,25 +382,25 @@ export function ComplianceMatrixView({
                       className="w-4 h-4 rounded-[4px] border-[#CBD5E1] accent-[#2563EB] cursor-pointer"
                     />
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                     Clause &amp; Requirement
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                     Category
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                     Risk
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                     Status
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                     Owner
                   </th>
-                  <th className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
+                  <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
                     Conf.
                   </th>
-                  <th className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
+                  <th scope="col" className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
                     Source
                   </th>
                 </tr>
@@ -402,31 +445,14 @@ export function ComplianceMatrixView({
                         <RiskSeverityBadge severity={requirement.riskSeverity} />
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <label htmlFor={`mat-st-${requirement.id}`} className="sr-only">
-                          Change status for {requirement.clauseRef}
-                        </label>
-                        <select
-                          id={`mat-st-${requirement.id}`}
-                          value={requirement.status}
-                          onChange={(e) => {
-                            const nextStatus = e.target.value as ComplianceStatus;
-                            onUpdateRequirement(tender.id, requirement.id, {
-                              status: nextStatus,
-                              riskSeverity:
-                                nextStatus === 'high_risk'
-                                  ? 'High'
-                                  : nextStatus === 'compliant'
-                                    ? 'Low'
-                                    : 'Medium',
-                            });
-                          }}
-                          className={`h-7 px-2 border rounded-[6px] text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer ${STATUS_SELECT_STYLES[requirement.status]}`}
-                        >
-                          <option value="compliant">Compliant</option>
-                          <option value="pending">Pending Review</option>
-                          <option value="high_risk">High Risk</option>
-                          <option value="processing">Processing</option>
-                        </select>
+                        <StatusSelect
+                          requirement={requirement}
+                          idPrefix="mat-st"
+                          className="h-7 px-2"
+                          onChange={(next) =>
+                            onUpdateRequirement(tender.id, requirement.id, statusPatch(next))
+                          }
+                        />
                       </td>
                       <td className="py-3 px-3 text-[12px] text-[#475569] whitespace-nowrap">
                         {ownerName}
@@ -451,8 +477,96 @@ export function ComplianceMatrixView({
               </tbody>
             </table>
           </div>
+          {/* Tablet and phone: one card per requirement */}
+          <div className="lg:hidden">
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+              <input
+                id="matrix-select-all-cards"
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={toggleSelectAll}
+                className="w-5 h-5 rounded-[4px] border-[#CBD5E1] accent-[#2563EB] cursor-pointer"
+              />
+              <label
+                htmlFor="matrix-select-all-cards"
+                className="text-[12px] font-medium text-[#475569] tabular-nums"
+              >
+                Select all visible ({filteredRows.length})
+              </label>
+            </div>
+            <ul className="divide-y divide-[#E2E8F0]">
+              {filteredRows.map(({ tender, requirement, ownerName }) => {
+                const checked = selectedIds.includes(requirement.id);
+                return (
+                  <li key={requirement.id} className={`p-4 ${checked ? 'bg-[#EFF6FF]/40' : 'bg-white'}`}>
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectOne(requirement.id)}
+                        aria-label={`Select ${requirement.clauseRef} ${requirement.title}`}
+                        className="w-5 h-5 mt-0.5 rounded-[4px] border-[#CBD5E1] accent-[#2563EB] cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-[13px] font-semibold text-[#0F172A] leading-snug">
+                            {requirement.title}
+                          </div>
+                          <RiskSeverityBadge severity={requirement.riskSeverity} />
+                        </div>
+                        <div className="text-[11px] text-[#64748B] mt-1 flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-medium text-[#475569]">{requirement.clauseRef}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate max-w-[200px]">{tender.title}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}
+                          </span>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-3 gap-x-3 text-[12px]">
+                          <div className="min-w-0">
+                            <dt className="text-[11px] text-[#64748B]">Category</dt>
+                            <dd className="font-medium text-[#475569] truncate">{requirement.category}</dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-[11px] text-[#64748B]">Owner</dt>
+                            <dd className="text-[#475569] truncate">{ownerName}</dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-[11px] text-[#64748B]">Confidence</dt>
+                            <dd className="font-medium text-[#0F172A] tabular-nums">
+                              {requirement.confidence === null ? '—' : `${requirement.confidence}%`}
+                            </dd>
+                          </div>
+                        </dl>
+                        <div className="mt-3 flex items-center gap-2">
+                          <StatusSelect
+                            requirement={requirement}
+                            idPrefix="mat-st-card"
+                            className="h-9 px-2.5 flex-1 min-w-0"
+                            onChange={(next) =>
+                              onUpdateRequirement(tender.id, requirement.id, statusPatch(next))
+                            }
+                          />
+                          <Button
+                            variant="secondary"
+                            onClick={() => onInspectClause(tender.id, requirement.id)}
+                            aria-label={`Open ${requirement.clauseRef} in Document Analyzer`}
+                          >
+                            <span>Open</span>
+                            <ExternalLink className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          </>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

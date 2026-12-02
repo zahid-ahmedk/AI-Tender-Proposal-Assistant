@@ -25,12 +25,13 @@ import {
   mergeReferencedDocuments,
 } from '../utils/documentChecklist';
 import { ComplianceProgressBar } from './StatusBadge';
+import { Button } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
 import {
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
   NoTenderState,
   TenderContextBar,
 } from './TenderContextBar';
+import { Card } from './ui/Card';
 
 interface DocumentChecklistViewProps {
   tenders: TenderRecord[];
@@ -87,11 +88,11 @@ function SummaryTile({
   hint?: string;
 }) {
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-[8px] px-4 py-3">
+    <Card className="px-4 py-3">
       <p className="text-[12px] text-[#64748B]">{label}</p>
       <p className={`text-[24px] font-semibold tabular-nums leading-tight mt-0.5 ${tone}`}>{value}</p>
-      {hint && <p className="text-[11px] text-[#94A3B8] mt-0.5">{hint}</p>}
-    </div>
+      {hint && <p className="text-[11px] text-[#64748B] mt-0.5">{hint}</p>}
+    </Card>
   );
 }
 
@@ -172,20 +173,20 @@ export function DocumentChecklistView({
   return (
     <div className="space-y-4">
       <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
-        <button type="button" onClick={handleDetect} className={BUTTON_SECONDARY}>
+        <Button variant="secondary" type="button" onClick={handleDetect} >
           <RefreshCw className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
           <span>Re-detect from tender</span>
-        </button>
-        <button type="button" onClick={() => setShowAddForm((v) => !v)} className={BUTTON_PRIMARY}>
+        </Button>
+        <Button type="button" onClick={() => setShowAddForm((v) => !v)} >
           <FilePlus2 className="w-4 h-4" aria-hidden="true" />
           <span>Add document</span>
-        </button>
+        </Button>
       </TenderContextBar>
 
       {showAddForm && (
-        <form
+        <Card as="form"
           onSubmit={handleAddItem}
-          className="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-col sm:flex-row gap-3 sm:items-end"
+          className="p-4 flex flex-col sm:flex-row gap-3 sm:items-end"
         >
           <div className="flex-1 min-w-0">
             <label htmlFor="new-doc-name" className="block text-[12px] font-medium text-[#0F172A] mb-1">
@@ -217,27 +218,23 @@ export function DocumentChecklistView({
             </select>
           </div>
           <div className="flex gap-2">
-            <button type="submit" disabled={!newName.trim()} className={`${BUTTON_PRIMARY} disabled:opacity-50`}>
+            <Button type="submit" disabled={!newName.trim()} >
               Add
-            </button>
-            <button type="button" onClick={() => setShowAddForm(false)} className={BUTTON_SECONDARY}>
+            </Button>
+            <Button variant="secondary" type="button" onClick={() => setShowAddForm(false)} >
               Cancel
-            </button>
+            </Button>
           </div>
-        </form>
+        </Card>
       )}
 
       {items.length === 0 ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-10 text-center">
-          <FileQuestion className="w-8 h-8 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">No checklist for this tender yet</h2>
-          <p className="text-[13px] text-[#64748B] mt-1 max-w-md mx-auto">
-            This tender was saved before document checklists existed. Generate one from its extracted clauses.
-          </p>
-          <button type="button" onClick={handleDetect} className={`${BUTTON_PRIMARY} mt-4`}>
-            Generate checklist
-          </button>
-        </div>
+        <EmptyState
+          icon={FileQuestion}
+          title="No checklist for this tender yet"
+          description="This tender was saved before document checklists existed. Generate one from its extracted clauses."
+          action={<Button onClick={handleDetect}>Generate checklist</Button>}
+        />
       ) : (
         <>
           {/* Missing documents banner */}
@@ -274,11 +271,11 @@ export function DocumentChecklistView({
           )}
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-[#E2E8F0] rounded-[8px] px-4 py-3">
+            <Card className="px-4 py-3">
               <p className="text-[12px] text-[#64748B]">Ready</p>
               <p className="text-[24px] font-semibold tabular-nums leading-tight mt-0.5 text-[#0F172A]">
                 {summary.ready}
-                <span className="text-[14px] text-[#94A3B8] font-medium">
+                <span className="text-[14px] text-[#64748B] font-medium">
                   {' '}
                   / {summary.total - summary.notApplicable}
                 </span>
@@ -286,7 +283,7 @@ export function DocumentChecklistView({
               <div className="mt-1.5">
                 <ComplianceProgressBar percentage={summary.percentReady} widthClass="w-24 sm:w-32" />
               </div>
-            </div>
+            </Card>
             <SummaryTile label="In preparation" value={summary.inProgress} tone="text-[#1D4ED8]" />
             <SummaryTile label="Missing" value={summary.missing} tone={summary.missing > 0 ? 'text-[#BE123C]' : 'text-[#0F172A]'} />
             <SummaryTile
@@ -299,7 +296,7 @@ export function DocumentChecklistView({
 
           {/* Referenced documents not found */}
           {flaggedReferences.length > 0 && (
-            <section className="bg-white border border-[#E2E8F0] rounded-[8px]">
+            <Card as="section" >
               <header className="px-4 py-3 border-b border-[#E2E8F0]">
                 <h2 className="text-[14px] font-semibold text-[#0F172A]">
                   Referenced in the tender but not found in the uploaded files
@@ -317,7 +314,7 @@ export function DocumentChecklistView({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`text-[13px] font-semibold ${ref.resolved ? 'text-[#94A3B8] line-through' : 'text-[#0F172A]'}`}
+                          className={`text-[13px] font-semibold ${ref.resolved ? 'text-[#64748B] line-through' : 'text-[#0F172A]'}`}
                         >
                           {ref.label}
                         </span>
@@ -335,10 +332,9 @@ export function DocumentChecklistView({
                       </div>
                       <p className="text-[12px] text-[#64748B] mt-0.5 line-clamp-2">{ref.quote}</p>
                     </div>
-                    <button
+                    <Button variant="secondary"
                       type="button"
                       onClick={() => updateReference(ref.id, { resolved: !ref.resolved })}
-                      className={BUTTON_SECONDARY}
                     >
                       {ref.resolved ? (
                         <>
@@ -351,11 +347,11 @@ export function DocumentChecklistView({
                           <span>I have it / not needed</span>
                         </>
                       )}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
-            </section>
+            </Card>
           )}
           {!referenceCheckAvailable && (
             <p className="text-[12px] text-[#64748B]">
@@ -369,14 +365,14 @@ export function DocumentChecklistView({
             const groupItems = items.filter((i) => i.group === group);
             if (groupItems.length === 0) return null;
             return (
-              <section key={group} className="bg-white border border-[#E2E8F0] rounded-[8px]">
+              <Card as="section" key={group} >
                 <header className="px-4 py-2.5 border-b border-[#E2E8F0] bg-[#F8FAFC] rounded-t-[8px] flex items-center justify-between">
                   <h2 className="text-[13px] font-semibold text-[#0F172A]">{group}</h2>
                   <span className="text-[12px] text-[#64748B] tabular-nums">
                     {groupItems.filter((i) => i.status === 'ready').length} / {groupItems.length} ready
                   </span>
                 </header>
-                <div className="hidden lg:grid grid-cols-[150px_minmax(0,1fr)_150px_200px_32px] gap-3 px-4 pt-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#94A3B8]">
+                <div className="hidden lg:grid grid-cols-[150px_minmax(0,1fr)_150px_200px_32px] gap-3 px-4 pt-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
                   <span>Status</span>
                   <span>Document</span>
                   <span>Owner</span>
@@ -392,8 +388,9 @@ export function DocumentChecklistView({
                         className="px-4 py-3 grid grid-cols-1 lg:grid-cols-[150px_minmax(0,1fr)_150px_200px_32px] gap-3 lg:items-start"
                       >
                         <div>
-                          <label htmlFor={`status-${item.id}`} className="sr-only">
-                            Status of {item.name}
+                          <label htmlFor={`status-${item.id}`} className="block mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] lg:mb-0 lg:sr-only">
+                            <span aria-hidden="true" className="lg:hidden">Status</span>
+                            <span className="sr-only">Status of {item.name}</span>
                           </label>
                           <select
                             id={`status-${item.id}`}
@@ -412,7 +409,7 @@ export function DocumentChecklistView({
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-[13px] font-medium ${item.status === 'not_applicable' ? 'text-[#94A3B8] line-through' : 'text-[#0F172A]'}`}
+                              className={`text-[13px] font-medium ${item.status === 'not_applicable' ? 'text-[#64748B] line-through' : 'text-[#0F172A]'}`}
                             >
                               {item.name}
                             </span>
@@ -440,8 +437,9 @@ export function DocumentChecklistView({
                         </div>
 
                         <div>
-                          <label htmlFor={`owner-${item.id}`} className="sr-only">
-                            Owner of {item.name}
+                          <label htmlFor={`owner-${item.id}`} className="block mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] lg:mb-0 lg:sr-only">
+                            <span aria-hidden="true" className="lg:hidden">Owner</span>
+                            <span className="sr-only">Owner of {item.name}</span>
                           </label>
                           <select
                             id={`owner-${item.id}`}
@@ -458,8 +456,9 @@ export function DocumentChecklistView({
                         </div>
 
                         <div>
-                          <label htmlFor={`note-${item.id}`} className="sr-only">
-                            Note for {item.name}
+                          <label htmlFor={`note-${item.id}`} className="block mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] lg:mb-0 lg:sr-only">
+                            <span aria-hidden="true" className="lg:hidden">Note / location</span>
+                            <span className="sr-only">Note for {item.name}</span>
                           </label>
                           <input
                             id={`note-${item.id}`}
@@ -481,7 +480,7 @@ export function DocumentChecklistView({
                               type="button"
                               onClick={() => saveItems(items.filter((i) => i.id !== item.id))}
                               aria-label={`Remove ${item.name}`}
-                              className="p-1.5 rounded-md text-[#94A3B8] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
+                              className="p-2 lg:p-1.5 rounded-md text-[#64748B] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors"
                             >
                               <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -491,7 +490,7 @@ export function DocumentChecklistView({
                     );
                   })}
                 </ul>
-              </section>
+              </Card>
             );
           })}
         </>

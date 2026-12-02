@@ -27,6 +27,14 @@ import {
   ComplianceStatusBadge,
   RiskSeverityBadge,
 } from './StatusBadge';
+import { Card } from './ui/Card';
+
+/**
+ * Pane height from lg up. 216px is the space taken by the top bar, page padding and the
+ * tender header above the panes; adjust this single value if that chrome changes.
+ * dvh (not vh) so tablet browser toolbars don't push the panes off screen.
+ */
+const PANE_SIZE = 'lg:h-[calc(100dvh-216px)] lg:min-h-[540px]';
 
 interface DocumentAnalyzerViewProps {
   tenders: TenderRecord[];
@@ -184,7 +192,7 @@ export function DocumentAnalyzerView({
   return (
     <div className="space-y-4">
       {/* Contextual Tender Selector & Summary Header */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
+      <Card as="section" className="p-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
@@ -255,14 +263,14 @@ export function DocumentAnalyzerView({
             </button>
           </div>
         </div>
-      </section>
+      </Card>
 
       {/* Split-Pane 6/6 Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Pane (6 cols): Interactive RFP Source Document Viewer */}
         <section
           aria-label="RFP Source Document Viewer"
-          className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-[8px] flex flex-col lg:h-[calc(100vh-216px)] lg:min-h-[540px]"
+          className={`lg:col-span-6 bg-white border border-[#E2E8F0] rounded-[8px] flex flex-col max-h-[70dvh] lg:max-h-none ${PANE_SIZE}`}
         >
           {/* Document Toolbar */}
           <div className="px-4 py-3 border-b border-[#E2E8F0] space-y-2.5 shrink-0">
@@ -398,7 +406,7 @@ export function DocumentAnalyzerView({
         {/* Right Pane (6 cols): Extracted Requirements & AI Compliance Checklist */}
         <section
           aria-label="Extracted Requirements Checklist"
-          className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-[8px] flex flex-col lg:h-[calc(100vh-216px)] lg:min-h-[540px]"
+          className={`lg:col-span-6 bg-white border border-[#E2E8F0] rounded-[8px] flex flex-col ${PANE_SIZE}`}
         >
           {/* Checklist Filter Bar */}
           <div className="px-4 py-3 border-b border-[#E2E8F0] space-y-2.5 shrink-0">
@@ -434,7 +442,7 @@ export function DocumentAnalyzerView({
 
             <div
               className="flex items-center gap-1 p-0.5 bg-[#F1F5F9] rounded-[6px] overflow-x-auto"
-              role="tablist"
+              role="group"
               aria-label="Filter checklist by compliance status"
             >
               {(
@@ -448,8 +456,7 @@ export function DocumentAnalyzerView({
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={statusFilter === tab.id}
+                  aria-pressed={statusFilter === tab.id}
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-2.5 py-1 text-[12px] font-medium rounded-[4px] whitespace-nowrap shrink-0 tabular-nums transition-colors ${
                     statusFilter === tab.id

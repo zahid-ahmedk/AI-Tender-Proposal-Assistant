@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   User,
   type LucideIcon,
 } from 'lucide-react';
+import { useCountUp } from '../hooks/useCountUp';
 
 interface LoginScreenProps {
   onAuthenticated: () => void;
@@ -97,32 +98,6 @@ function GoogleIcon() {
       />
     </svg>
   );
-}
-
-function useCountUp(target: number, delayMs: number, durationMs = 1100) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setValue(target);
-      return;
-    }
-    let raf = 0;
-    let startTs = 0;
-    const timer = window.setTimeout(() => {
-      const tick = (ts: number) => {
-        if (!startTs) startTs = ts;
-        const progress = Math.min((ts - startTs) / durationMs, 1);
-        setValue(Math.round(target * (1 - Math.pow(1 - progress, 3))));
-        if (progress < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    }, delayMs);
-    return () => {
-      window.clearTimeout(timer);
-      cancelAnimationFrame(raf);
-    };
-  }, [target, delayMs, durationMs]);
-  return value;
 }
 
 function StatTile({ label, target, tone, delayMs }: { label: string; target: number; tone: string; delayMs: number }) {
@@ -253,7 +228,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
         <div className="flex-1 flex flex-col px-6 py-4 sm:px-10 lg:px-12 lg:py-5 min-w-0 min-h-0">
           <header className="tiq-fade-up flex items-center gap-2.5 shrink-0">
             <div className="w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center overflow-hidden shrink-0">
-              <img src="/logo.jpeg" alt="" className="w-6 h-6 object-contain" />
+              <img src="/logo.svg" alt="" className="w-6 h-6 object-contain" />
             </div>
             <span className="text-base font-semibold tracking-tight text-[#0F172A]">TenderIQ</span>
           </header>
@@ -330,7 +305,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#94A3B8] hover:text-[#475569] transition-colors"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#64748B] hover:text-[#475569] transition-colors"
                         >
                           {showPassword ? (
                             <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -428,7 +403,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
             </div>
           </main>
 
-          <footer className="text-center sm:text-left text-xs text-[#94A3B8] shrink-0">
+          <footer className="text-center sm:text-left text-xs text-[#64748B] shrink-0">
             TenderIQ • AI-Powered RFP &amp; Proposal Intelligence
           </footer>
         </div>

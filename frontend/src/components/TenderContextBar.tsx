@@ -2,6 +2,9 @@ import React from 'react';
 import { FileSearch, Plus } from 'lucide-react';
 import type { TenderRecord } from '../types/tender';
 import { formatDeadlineLabel } from '../utils/tenderMetrics';
+import { Button, buttonClasses } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
+import { Card } from './ui/Card';
 
 interface TenderContextBarProps {
   tenders: TenderRecord[];
@@ -19,7 +22,7 @@ export function TenderContextBar({
   children,
 }: TenderContextBarProps) {
   return (
-    <section className="bg-white border border-[#E2E8F0] rounded-[8px] p-4">
+    <Card as="section" className="p-4">
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
           <label htmlFor="context-tender-select" className="sr-only">
@@ -56,7 +59,7 @@ export function TenderContextBar({
         </div>
         {children && <div className="flex items-center gap-2 shrink-0 flex-wrap">{children}</div>}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -68,24 +71,22 @@ export function NoTenderState({
   onOpenUploadModal: () => void;
 }) {
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-[8px] p-12 text-center max-w-lg mx-auto mt-8">
-      <FileSearch className="w-9 h-9 text-[#94A3B8] mx-auto mb-3" aria-hidden="true" />
-      <h2 className="text-[16px] font-semibold text-[#0F172A]">No tenders uploaded yet</h2>
-      <p className="text-[13px] text-[#64748B] mt-1">{message}</p>
-      <button
-        type="button"
-        onClick={onOpenUploadModal}
-        className="mt-4 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-medium transition-colors"
-      >
-        <Plus className="w-4 h-4" aria-hidden="true" />
-        <span>Upload RFP</span>
-      </button>
-    </div>
+    <EmptyState
+      size="page"
+      icon={FileSearch}
+      title="No tenders uploaded yet"
+      description={message}
+      action={
+        <Button onClick={onOpenUploadModal}>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Upload RFP</span>
+        </Button>
+      }
+    />
   );
 }
 
-export const BUTTON_SECONDARY =
-  'inline-flex items-center gap-1.5 h-9 px-3 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-medium text-[#0F172A] whitespace-nowrap shrink-0 transition-colors';
+/** Kept for existing imports; styling now lives in ui/Button. */
+export const BUTTON_SECONDARY = buttonClasses('secondary');
 
-export const BUTTON_PRIMARY =
-  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors';
+export const BUTTON_PRIMARY = buttonClasses('primary');
