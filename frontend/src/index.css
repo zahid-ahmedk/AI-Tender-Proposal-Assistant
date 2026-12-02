@@ -30,6 +30,15 @@
   --color-info-soft: #eff6ff;
   --color-info-border: #bfdbfe;
 
+  /* Neutral tone for "not assessed" / unscored states (never green: green means checked) */
+  --color-neutral: #475569;
+  --color-neutral-soft: #f1f5f9;
+  --color-neutral-border: #cbd5e1;
+
+  /* Interactive row / card states */
+  --color-row-hover: #f4f7fe;
+  --color-row-selected: #eff6ff;
+
   /* Radius scale from docs/design-system.md */
   --radius-control: 6px;
   --radius-card: 8px;

@@ -13,6 +13,8 @@ import {
 } from './StatusBadge';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { pageLabel } from '../utils/tenderMetrics';
+import { isRiskUnassessed } from '../utils/rfpAnalyzer';
 
 const STATUS_SELECT_STYLES: Record<ComplianceStatus, string> = {
   compliant: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
@@ -435,14 +437,14 @@ export function ComplianceMatrixView({
                           <span aria-hidden="true">·</span>
                           <span className="truncate max-w-[210px]">{tender.title}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}</span>
+                          <span className="tabular-nums">{pageLabel(requirement.pageNumber)}</span>
                         </div>
                       </td>
                       <td className="py-3 px-3 text-[12px] font-medium text-[#475569] whitespace-nowrap">
                         {requirement.category}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <RiskSeverityBadge severity={requirement.riskSeverity} />
+                        <RiskSeverityBadge severity={requirement.riskSeverity} unassessed={isRiskUnassessed(requirement)} />
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <StatusSelect
@@ -512,7 +514,7 @@ export function ComplianceMatrixView({
                           <div className="text-[13px] font-semibold text-[#0F172A] leading-snug">
                             {requirement.title}
                           </div>
-                          <RiskSeverityBadge severity={requirement.riskSeverity} />
+                          <RiskSeverityBadge severity={requirement.riskSeverity} unassessed={isRiskUnassessed(requirement)} />
                         </div>
                         <div className="text-[11px] text-[#64748B] mt-1 flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-medium text-[#475569]">{requirement.clauseRef}</span>
@@ -520,7 +522,7 @@ export function ComplianceMatrixView({
                           <span className="truncate max-w-[200px]">{tender.title}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">
-                            {requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}
+                            {pageLabel(requirement.pageNumber)}
                           </span>
                         </div>
                         <dl className="mt-3 grid grid-cols-3 gap-x-3 text-[12px]">

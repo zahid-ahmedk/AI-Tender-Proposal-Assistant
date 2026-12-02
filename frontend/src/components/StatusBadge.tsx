@@ -4,79 +4,43 @@ import type {
   RiskSeverity,
   TenderStage,
 } from '../types/tender';
+import { Chip, type ChipTone } from './ui/Chip';
 
 export function ComplianceStatusBadge({ status }: { status: ComplianceStatus }) {
-  const config: Record<
-    ComplianceStatus,
-    { label: string; classes: string }
-  > = {
-    compliant: {
-      label: 'Compliant',
-      classes: 'bg-success-soft text-success border-success-border',
-    },
-    pending: {
-      label: 'Pending Review',
-      classes: 'bg-warning-soft text-warning border-warning-border',
-    },
-    high_risk: {
-      label: 'High Risk',
-      classes: 'bg-danger-soft text-danger border-danger-border',
-    },
-    processing: {
-      label: 'Processing',
-      classes: 'bg-info-soft text-info border-info-border',
-    },
+  const config: Record<ComplianceStatus, { label: string; tone: ChipTone }> = {
+    compliant: { label: 'Compliant', tone: 'success' },
+    pending: { label: 'Pending Review', tone: 'warning' },
+    high_risk: { label: 'High Risk', tone: 'danger' },
+    processing: { label: 'Processing', tone: 'info' },
   };
-
   const item = config[status];
-  return (
-    <span
-      className={`inline-flex items-center h-[22px] px-2 rounded-full border text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap shrink-0 ${item.classes}`}
-    >
-      {item.label}
-    </span>
-  );
+  return <Chip tone={item.tone}>{item.label}</Chip>;
 }
 
 export function TenderStageBadge({ stage }: { stage: TenderStage }) {
-  const config: Record<TenderStage, { classes: string }> = {
-    'Ready to Submit': {
-      classes: 'bg-success-soft text-success border-success-border',
-    },
-    'In Review': {
-      classes: 'bg-warning-soft text-warning border-warning-border',
-    },
-    'High Risk': {
-      classes: 'bg-danger-soft text-danger border-danger-border',
-    },
-    Extracting: {
-      classes: 'bg-info-soft text-info border-info-border',
-    },
+  const tones: Record<TenderStage, ChipTone> = {
+    'Ready to Submit': 'success',
+    'In Review': 'warning',
+    'High Risk': 'danger',
+    Extracting: 'info',
   };
-
-  return (
-    <span
-      className={`inline-flex items-center h-[22px] px-2 rounded-full border text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap shrink-0 ${config[stage].classes}`}
-    >
-      {stage}
-    </span>
-  );
+  return <Chip tone={tones[stage]}>{stage}</Chip>;
 }
 
-export function RiskSeverityBadge({ severity }: { severity: RiskSeverity }) {
-  const config: Record<RiskSeverity, string> = {
-    Low: 'bg-success-soft text-success border-success-border',
-    Medium: 'bg-warning-soft text-warning border-warning-border',
-    High: 'bg-danger-soft text-danger border-danger-border',
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center h-[22px] px-2 rounded-full border text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap shrink-0 ${config[severity]}`}
-    >
-      {severity} Risk
-    </span>
-  );
+/**
+ * `unassessed` means the severity is only a default: no rule matched and nobody has reviewed it.
+ * It renders neutral, because a green "Low Risk" would read as checked and safe.
+ */
+export function RiskSeverityBadge({
+  severity,
+  unassessed = false,
+}: {
+  severity: RiskSeverity;
+  unassessed?: boolean;
+}) {
+  if (unassessed) return <Chip tone="neutral">Not assessed</Chip>;
+  const tones: Record<RiskSeverity, ChipTone> = { Low: 'success', Medium: 'warning', High: 'danger' };
+  return <Chip tone={tones[severity]}>{severity} Risk</Chip>;
 }
 
 export function ComplianceProgressBar({

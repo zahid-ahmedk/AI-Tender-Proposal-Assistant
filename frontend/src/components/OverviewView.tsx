@@ -20,6 +20,7 @@ import {
   formatDeadlineLabel,
   getDaysRemaining,
   getTenderStats,
+  pageLabel,
 } from '../utils/tenderMetrics';
 import {
   ComplianceProgressBar,
@@ -318,7 +319,7 @@ export function OverviewView({
                     <th scope="col" className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B]">
                       Status
                     </th>
-                    <th scope="col" className="py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
+                    <th scope="col" className="sticky right-0 bg-[#F8FAFC] py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.03em] text-[#64748B] text-right">
                       Action
                     </th>
                   </tr>
@@ -327,23 +328,26 @@ export function OverviewView({
                   {enrichedTenders.map(({ tender, stats, daysLeft }) => (
                     <tr
                       key={tender.id}
-                      className="bg-white hover:bg-[#F8FAFC] transition-colors group"
+                      onClick={() => onInspectTender(tender.id)}
+                      className="group cursor-pointer bg-white hover:bg-row-hover focus-within:bg-row-hover transition-colors"
                     >
-                      <td className="py-3 px-4 min-w-[200px]">
+                      <td className="py-3 px-4 min-w-[200px] shadow-[inset_3px_0_0_0_transparent] group-hover:shadow-[inset_3px_0_0_0_var(--color-brand)] group-focus-within:shadow-[inset_3px_0_0_0_var(--color-brand)] transition-shadow">
                         <button
                           type="button"
-                          onClick={() => onInspectTender(tender.id)}
                           className="text-left block w-full focus-visible:outline-none focus-visible:underline"
                         >
                           <div className="text-[14px] font-semibold text-[#0F172A] group-hover:text-[#2563EB] transition-colors leading-snug">
                             {tender.title}
                           </div>
-                          <div className="text-[12px] text-[#64748B] mt-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span>{tender.issuingAuthority}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono text-[11px]">{tender.refNumber}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{tender.pageCount ?? '—'} pp</span>
+                          <div className="text-[12px] text-[#64748B] mt-0.5">{tender.issuingAuthority}</div>
+                          <div className="text-[11px] text-[#64748B] mt-0.5 flex items-center gap-1.5">
+                            <span className="font-mono">{tender.refNumber}</span>
+                            {tender.pageCount ? (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="tabular-nums">{tender.pageCount} pp</span>
+                              </>
+                            ) : null}
                           </div>
                         </button>
                       </td>
@@ -353,7 +357,7 @@ export function OverviewView({
                         </div>
                         <div className="text-[11px] text-[#64748B] tabular-nums">
                           {tender.winProbability === null
-                            ? 'Win prob. not estimated'
+                            ? 'Win prob. —'
                             : `${tender.winProbability}% win prob`}
                         </div>
                       </td>
@@ -386,20 +390,22 @@ export function OverviewView({
                       <td className="py-3 px-3 whitespace-nowrap">
                         <TenderStageBadge stage={stats.stage} />
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <td className="sticky right-0 bg-inherit shadow-[-10px_0_8px_-8px_rgba(15,23,42,0.08)] py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => onInspectTender(tender.id)}
                             aria-label={`Inspect ${tender.title}`}
-                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12px] font-medium text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+                            title="Inspect tender"
+                            className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-[6px] border border-[#E2E8F0] bg-white group-hover:border-[#BFDBFE] hover:!bg-[#EFF6FF] text-[#64748B] hover:text-[#1D4ED8] transition-colors shrink-0"
                           >
-                            <span>Inspect</span>
-                            <ArrowRight className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDeleteTender(tender.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteTender(tender.id);
+                            }}
                             aria-label={`Delete ${tender.title}`}
                             title="Delete tender"
                             className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
@@ -451,12 +457,12 @@ export function OverviewView({
                     <button
                       type="button"
                       onClick={() => onInspectTender(tender.id, requirement.id)}
-                      className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAFC] transition-colors block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
+                      className="w-full text-left px-4 py-3.5 hover:bg-row-hover transition-colors block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-mono font-medium text-[#475569]">
                           {requirement.clauseRef} ·{' '}
-                          {requirement.pageNumber === null ? 'p. n/a' : `p. ${requirement.pageNumber}`}
+                          {pageLabel(requirement.pageNumber)}
                         </span>
                         <RiskSeverityBadge severity={requirement.riskSeverity} />
                       </div>

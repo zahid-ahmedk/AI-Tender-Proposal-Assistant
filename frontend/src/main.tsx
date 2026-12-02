@@ -5,6 +5,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css';
 import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import './index.css';
 import { LoginScreen } from './components/LoginScreen.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
 // The workspace code loads separately so the login screen appears without waiting for it.
 const loadApp = () => import('./App.tsx');
@@ -15,7 +16,9 @@ function RootGate() {
 
   // Fetch the workspace in the background while the person is still signing in.
   useEffect(() => {
-    void loadApp();
+    loadApp().catch(() => {
+      // Surfaces through the error boundary when the workspace is actually needed.
+    });
   }, []);
 
   if (!isAuthenticated) {
@@ -23,20 +26,26 @@ function RootGate() {
   }
 
   return (
-    <Suspense
-      fallback={
-        <div role="status" className="h-screen w-full bg-[#F8FAFC]">
-          <span className="sr-only">Loading TenderIQ…</span>
-        </div>
-      }
-    >
-      <App onSignOut={() => setIsAuthenticated(false)} />
-    </Suspense>
+    // Inside RootGate on purpose: when the workspace crashes, retrying must not sign the person out.
+    <ErrorBoundary variant="page">
+      <Suspense
+        fallback={
+          <div role="status" className="h-screen w-full bg-[#F8FAFC]">
+            <span className="sr-only">Loading TenderIQ…</span>
+          </div>
+        }
+      >
+        <App onSignOut={() => setIsAuthenticated(false)} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RootGate />
+    {/* Last resort, e.g. the login screen itself crashing. */}
+    <ErrorBoundary variant="page">
+      <RootGate />
+    </ErrorBoundary>
   </StrictMode>
 );

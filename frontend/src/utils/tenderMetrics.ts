@@ -235,3 +235,8 @@ export function buildComplianceMatrixCsv(
 
   return lines.join('\n');
 }
+
+/** One wording for a source page everywhere: "p. 12", or "No page ref" for DOCX/XLSX sources. */
+export function pageLabel(page: number | null): string {
+  return page === null ? 'No page ref' : `p. ${page}`;
+}

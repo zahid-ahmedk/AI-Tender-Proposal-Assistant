@@ -13,6 +13,15 @@ import type {
 } from '../types/tender';
 import { buildChecklist, detectReferencedDocuments } from './documentChecklist';
 
+/** Note stored on a requirement that no risk rule matched. */
+export const NO_RULE_MATCHED_NOTE =
+  'No risk rule matched. Not yet assessed: needs human review against supporting evidence.';
+
+/** True when the severity is only a default because nothing has assessed the requirement yet. */
+export function isRiskUnassessed(req: { riskNote: string }): boolean {
+  return req.riskNote === NO_RULE_MATCHED_NOTE;
+}
+
 export type UploadField =
   | 'title'
   | 'issuingAuthority'
@@ -166,7 +175,7 @@ export function evaluateClauseRisk(
     // an evidence-backed backend assessment) may mark a requirement compliant.
     severity: 'Low',
     status: 'pending',
-    riskNote: 'No risk rule matched. Not yet assessed: needs human review against supporting evidence.',
+    riskNote: NO_RULE_MATCHED_NOTE,
   };
 }
 

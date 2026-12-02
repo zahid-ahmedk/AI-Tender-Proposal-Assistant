@@ -1,5 +1,6 @@
 ﻿import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileSearch, Plus } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import type {
   AnswerLibraryEntry,
   AppView,
@@ -141,7 +142,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   // Warm the other pages once the app is idle so navigation doesn't wait on the network.
   useEffect(() => {
-    const timer = window.setTimeout(() => PAGE_PRELOADERS.forEach((load) => void load()), 2500);
+    const timer = window.setTimeout(() => PAGE_PRELOADERS.forEach((load) => load().catch(() => {})), 2500);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -353,6 +354,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
         <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto">
           <div key={activeView} className="tiq-view-in p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+            <ErrorBoundary variant="view">
             <Suspense fallback={<ViewFallback />}>
             {activeView === 'overview' && (
               <OverviewView
@@ -481,6 +483,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
               />
             )}
             </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </div>

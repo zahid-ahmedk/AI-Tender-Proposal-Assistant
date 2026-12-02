@@ -21,13 +21,16 @@ import {
   formatCurrencyFull,
   formatDeadlineLabel,
   getTenderStats,
+  pageLabel,
 } from '../utils/tenderMetrics';
+import { isRiskUnassessed } from '../utils/rfpAnalyzer';
 import {
   ComplianceProgressBar,
   ComplianceStatusBadge,
   RiskSeverityBadge,
 } from './StatusBadge';
 import { Card } from './ui/Card';
+import { Chip, chipClasses } from './ui/Chip';
 
 /**
  * Pane height from lg up. 216px is the space taken by the top bar, page padding and the
@@ -147,31 +150,30 @@ export function DocumentAnalyzerView({
     window.setTimeout(() => setRescanFeedback(false), 1800);
   };
 
+  /**
+   * Clause cards stay on a neutral surface so a page of pending clauses is not a wall of amber.
+   * Status is the left bar (plus a text chip for risk/compliant); selection is the blue border and tint.
+   */
   const getClauseHighlightStyles = (reqId?: string) => {
-    if (!reqId) return 'border-[#E2E8F0] bg-white';
+    const base = 'border-l-[3px]';
+    if (!reqId) return `${base} border-[#E2E8F0] bg-white`;
     const req = activeTender.requirements.find((r) => r.id === reqId);
+    if (!req) return `${base} border-[#E2E8F0] bg-white`;
     const isSelected = effectiveSelectedId === reqId;
 
-    if (!req) return 'border-[#E2E8F0] bg-white';
+    const bar =
+      req.status === 'high_risk'
+        ? 'border-l-[#F43F5E]'
+        : req.status === 'compliant'
+          ? 'border-l-[#10B981]'
+          : req.status === 'processing'
+            ? 'border-l-[#2563EB]'
+            : 'border-l-[#CBD5E1]';
+    const surface = req.status === 'high_risk' && !isSelected ? 'bg-[#FFF1F2]/50' : 'bg-white';
 
-    if (req.status === 'high_risk') {
-      return isSelected
-        ? 'border-[#F43F5E] bg-[#FFF1F2] ring-2 ring-[#F43F5E]/20'
-        : 'border-[#FECDD3] bg-[#FFF1F2]/60 hover:bg-[#FFF1F2]';
-    }
-    if (req.status === 'pending') {
-      return isSelected
-        ? 'border-[#F59E0B] bg-[#FFFBEB] ring-2 ring-[#F59E0B]/20'
-        : 'border-[#FDE68A] bg-[#FFFBEB]/60 hover:bg-[#FFFBEB]';
-    }
-    if (req.status === 'processing') {
-      return isSelected
-        ? 'border-[#2563EB] bg-[#EFF6FF] ring-2 ring-[#2563EB]/20'
-        : 'border-[#BFDBFE] bg-[#EFF6FF]/60 hover:bg-[#EFF6FF]';
-    }
     return isSelected
-      ? 'border-[#10B981] bg-[#ECFDF5] ring-2 ring-[#10B981]/20'
-      : 'border-[#A7F3D0] bg-[#ECFDF5]/50 hover:bg-[#ECFDF5]';
+      ? `${base} ${bar} border-y-[#93C5FD] border-r-[#93C5FD] bg-row-selected shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-2 ring-[#2563EB]/15`
+      : `${base} ${bar} border-y-[#E2E8F0] border-r-[#E2E8F0] ${surface} hover:bg-row-hover`;
   };
 
   const filteredSections = useMemo(() => {
@@ -317,10 +319,11 @@ export function DocumentAnalyzerView({
                         });
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-[4px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    aria-current={isSecActive ? 'true' : undefined}
+                    className={`h-7 px-3 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
                       isSecActive
-                        ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-                        : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0] hover:text-[#0F172A]'
+                        ? 'bg-info-soft text-info border-info-border'
+                        : 'bg-white text-ink-body border-border-hairline hover:bg-row-hover hover:text-ink'
                     }`}
                   >
                     {sec.code} · {shortLabel}
@@ -377,18 +380,31 @@ export function DocumentAnalyzerView({
                         >
                           <div className="flex items-center justify-between gap-2 mb-1.5">
                             <span className="text-[11px] font-mono font-semibold text-[#475569] tabular-nums">
-                              {clause.clauseRef} ·{' '}
-                              {clause.pageNumber === null ? 'No page ref' : `Page ${clause.pageNumber}`}
+                              {clause.clauseRef} · {pageLabel(clause.pageNumber)}
                             </span>
-                            {linkedReq && (
-                              <button
-                                type="button"
-                                onClick={() => onSelectRequirement(linkedReq.id)}
-                                className="text-[11px] font-medium text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
-                              >
-                                {isSelected ? 'Selected in Checklist' : 'Inspect Clause'}
-                              </button>
-                            )}
+                            <span className="flex items-center gap-1.5 shrink-0">
+                              {linkedReq && (linkedReq.status === 'high_risk' || linkedReq.status === 'compliant') && (
+                                <ComplianceStatusBadge status={linkedReq.status} />
+                              )}
+                              {linkedReq &&
+                                (isSelected ? (
+                                  <Chip tone="info">
+                                    <Check className="w-3 h-3" aria-hidden="true" />
+                                    Selected
+                                  </Chip>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectRequirement(linkedReq.id)}
+                                    className={chipClasses(
+                                      'neutral',
+                                      'bg-white hover:bg-[#EFF6FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE] transition-colors'
+                                    )}
+                                  >
+                                    Inspect
+                                  </button>
+                                ))}
+                            </span>
                           </div>
                           <p className="text-[14px] leading-[22px] text-[#0F172A]">
                             {clause.paragraphText}
@@ -520,7 +536,7 @@ export function DocumentAnalyzerView({
                           <span aria-hidden="true">·</span>
                           <span>{req.category}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{req.pageNumber === null ? 'p. n/a' : `p. ${req.pageNumber}`}</span>
+                          <span className="tabular-nums">{pageLabel(req.pageNumber)}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">{req.confidence === null ? 'Not scored' : `${req.confidence}% match`}</span>
                         </div>
@@ -545,7 +561,7 @@ export function DocumentAnalyzerView({
                             </span>
                             {req.riskNote}
                           </p>
-                          <RiskSeverityBadge severity={req.riskSeverity} />
+                          <RiskSeverityBadge severity={req.riskSeverity} unassessed={isRiskUnassessed(req)} />
                         </div>
 
                         {/* Status + Owner Inline Controls */}
@@ -600,7 +616,7 @@ export function DocumentAnalyzerView({
                             >
                               {teamMembers.map((member) => (
                                 <option key={member.id} value={member.id}>
-                                  {member.name} ({member.department})
+                                  {member.name}
                                 </option>
                               ))}
                             </select>
