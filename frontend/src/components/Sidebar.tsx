@@ -90,7 +90,7 @@ export function Sidebar({
     setFoldedGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
 
   const renderNavContent = (isCompact: boolean, isMobileDrawer: boolean) => (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#1D4ED8] via-[#2563EB] to-[#1E40AF] text-white select-none">
+    <div className="flex flex-col h-full bg-gradient-to-b from-sidebar-from to-sidebar-to text-white select-none">
       {/* Brand Header */}
       <div
         className={`h-14 flex items-center border-b border-white/15 shrink-0 ${
@@ -107,7 +107,7 @@ export function Sidebar({
           aria-label="TenderIQ Home"
         >
           <span className="w-7 h-7 rounded-md bg-white flex items-center justify-center shrink-0 overflow-hidden">
-            <img src="/logo.svg" alt="TenderIQ" className="w-5 h-5 object-contain" />
+            <img src="/logo.svg" alt="" className="w-5 h-5 object-contain" />
           </span>
           {!isCompact && (
             <span
@@ -185,7 +185,9 @@ export function Sidebar({
                           }}
                           aria-current={isActive ? 'page' : undefined}
                           title={isCompact ? item.label : undefined}
-                          aria-label={item.label}
+                          aria-label={
+                            isCompact ? (countLabel !== null ? `${item.label}, ${countLabel}` : item.label) : undefined
+                          }
                           className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                             isCompact ? 'justify-center h-10 px-0' : 'justify-between h-9 px-2.5'
                           } ${
@@ -207,7 +209,7 @@ export function Sidebar({
                             <span
                               className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded ${
                                 item.id === 'matrix' && highRiskCount > 0
-                                  ? 'bg-rose-500 text-white'
+                                  ? 'bg-rose-600 text-white'
                                   : 'text-blue-50'
                               }`}
                             >

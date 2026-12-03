@@ -1,198 +1,232 @@
 ---
 name: TenderIQ
+description: Design system for the TenderIQ frontend. Matches the code as shipped after steps 13 to 15.
 colors:
-  surface: '#f7f9fb'
-  surface-dim: '#d8dadc'
-  surface-bright: '#f7f9fb'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f2f4f6'
-  surface-container: '#eceef0'
-  surface-container-high: '#e6e8ea'
-  surface-container-highest: '#e0e3e5'
-  on-surface: '#191c1e'
-  on-surface-variant: '#434655'
-  inverse-surface: '#2d3133'
-  inverse-on-surface: '#eff1f3'
-  outline: '#737686'
-  outline-variant: '#c3c6d7'
-  surface-tint: '#0053db'
-  primary: '#004ac6'
-  on-primary: '#ffffff'
-  primary-container: '#2563eb'
-  on-primary-container: '#eeefff'
-  inverse-primary: '#b4c5ff'
-  secondary: '#565e74'
-  on-secondary: '#ffffff'
-  secondary-container: '#dae2fd'
-  on-secondary-container: '#5c647a'
-  tertiary: '#943700'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#bc4800'
-  on-tertiary-container: '#ffede6'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#dbe1ff'
-  primary-fixed-dim: '#b4c5ff'
-  on-primary-fixed: '#00174b'
-  on-primary-fixed-variant: '#003ea8'
-  secondary-fixed: '#dae2fd'
-  secondary-fixed-dim: '#bec6e0'
-  on-secondary-fixed: '#131b2e'
-  on-secondary-fixed-variant: '#3f465c'
-  tertiary-fixed: '#ffdbcd'
-  tertiary-fixed-dim: '#ffb596'
-  on-tertiary-fixed: '#360f00'
-  on-tertiary-fixed-variant: '#7d2d00'
-  background: '#f7f9fb'
-  on-background: '#191c1e'
-  surface-variant: '#e0e3e5'
+  canvas: '#f8fafc'
+  surface: '#ffffff'
+  brand: '#2563eb'
+  brand-dark: '#004ac6'
+  ink: '#0f172a'
+  ink-body: '#475569'
+  ink-muted: '#64748b'
+  border-hairline: '#e2e8f0'
+  sidebar-from: '#1d4ed8'
+  sidebar-to: '#1e3a8a'
+  success: '#047857'
+  success-soft: '#ecfdf5'
+  success-border: '#a7f3d0'
+  warning: '#b45309'
+  warning-soft: '#fffbeb'
+  warning-border: '#fde68a'
+  danger: '#be123c'
+  danger-soft: '#fff1f2'
+  danger-border: '#fecdd3'
+  info: '#1d4ed8'
+  info-soft: '#eff6ff'
+  info-border: '#bfdbfe'
+  neutral: '#475569'
+  neutral-soft: '#f1f5f9'
+  neutral-border: '#cbd5e1'
+  row-hover: '#f6f9ff'
+  row-selected: '#eff6ff'
 typography:
-  display-lg:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 36px
-    fontWeight: '700'
-    lineHeight: 44px
-    letterSpacing: -0.02em
-  display-lg-mobile:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 28px
-    fontWeight: '700'
-    lineHeight: 36px
-    letterSpacing: -0.02em
-  headline-lg:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 24px
-    fontWeight: '600'
-    lineHeight: 32px
-    letterSpacing: -0.015em
-  headline-md:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 20px
-    fontWeight: '600'
-    lineHeight: 28px
-    letterSpacing: -0.01em
-  headline-sm:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 16px
-    fontWeight: '600'
-    lineHeight: 24px
-    letterSpacing: -0.005em
-  title-lg:
-    fontFamily: Inter
-    fontSize: 15px
-    fontWeight: '600'
-    lineHeight: 22px
-  title-md:
-    fontFamily: Inter
+  display:
+    fontFamily: Plus Jakarta Sans Variable
+    use: h1 to h4
+  body:
+    fontFamily: Inter Variable
     fontSize: 14px
-    fontWeight: '600'
     lineHeight: 20px
-  body-lg:
-    fontFamily: Inter
-    fontSize: 15px
-    fontWeight: '400'
-    lineHeight: 22px
-  body-md:
-    fontFamily: Inter
-    fontSize: 14px
-    fontWeight: '400'
-    lineHeight: 20px
-  body-sm:
-    fontFamily: Inter
-    fontSize: 13px
-    fontWeight: '400'
-    lineHeight: 18px
-  label-lg:
-    fontFamily: Inter
-    fontSize: 13px
-    fontWeight: '500'
-    lineHeight: 18px
-  label-md:
-    fontFamily: Inter
-    fontSize: 12px
-    fontWeight: '500'
-    lineHeight: 16px
-    letterSpacing: 0.01em
-  label-sm:
-    fontFamily: Inter
-    fontSize: 11px
-    fontWeight: '600'
-    lineHeight: 14px
-    letterSpacing: 0.03em
+  mono:
+    fontFamily: JetBrains Mono Variable
+    use: requirement IDs, RFP reference numbers
+  scale:
+    page-title: 24px / 600
+    section-title: 15-16px / 600
+    body: 13-14px / 400
+    label: 12-13px / 500
+    micro: 11px / 600, uppercase labels and chips
 rounded:
-  sm: 0.125rem
-  DEFAULT: 0.25rem
-  md: 0.375rem
-  lg: 0.5rem
-  xl: 0.75rem
-  full: 9999px
-spacing:
-  gutter: 1rem
-  margin: 1.5rem
-  space-xs: 0.25rem
-  space-sm: 0.5rem
-  space-md: 1rem
-  space-lg: 1.5rem
-  space-xl: 2rem
+  control: 6px
+  card: 8px
+  modal: 12px
+  pill: 9999px
+layout:
+  sidebar-expanded: 240px
+  sidebar-collapsed: 64px
+  mobile-drawer: 260px
 ---
 
-## Brand & Style
+# TenderIQ design system
 
-This design system powers TenderIQ, an AI-powered Tender and RFP Analysis Platform built for bid managers, proposal teams, legal reviewers, and enterprise sales executives. The interface must evoke analytical clarity, precision, and quiet confidence—turning dense, multi-hundred-page procurement documents into structured, actionable intelligence.
+This file describes what is built, not what was originally planned. If code and this file disagree, fix whichever is wrong in the same change.
 
-The visual language blends **Corporate / Modern** structure with **Minimalism**, taking cues from high-craft productivity tools like Linear, Stripe, and Notion. A crisp light-mode workspace (`#FFFFFF` cards over a `#F8FAFC` canvas) maximizes legibility during long review sessions, while a dark navy vertical sidebar (`#0F172A` / `#111827`) anchors global navigation and establishes clear spatial hierarchy. Restraint is central: 1px hairline borders, tight spacing, and high-contrast slate typography keep the focus on data, compliance scores, and AI-extracted requirements.
+## Brand and style
 
-## Colors
+TenderIQ turns long procurement documents into structured, reviewable intelligence for bid managers, proposal teams and legal reviewers. The interface is calm and precise: white cards on a light canvas, 1px hairline borders, tight spacing and slate typography, with colour reserved for status and action.
 
-The palette pairs a bright, neutral workspace with a deep navy navigation anchor and a refined blue primary accent.
+The global sidebar is a **vertical blue gradient** (`sidebar-from` `#1D4ED8` to `sidebar-to` `#1E3A8A`), not navy. It is the strongest brand element on screen.
 
-- **Workspace & Surfaces:** The main application canvas uses `#F8FAFC` to reduce glare, with elevated content cards and data tables sitting on pure `#FFFFFF` separated by `1px` `#E2E8F0` borders.
-- **Navigation Anchor:** The persistent vertical sidebar uses `#0F172A` (with `#111827` for active or nested states) to create a clear visual boundary between global navigation and document analysis.
-- **Primary Accent:** `#2563EB` is reserved for primary actions, active focus rings, AI analysis triggers, and key interactive states.
-- **Typography Hierarchy:** Headings use `#0F172A` for maximum contrast, body copy uses `#475569`, and metadata, timestamps, or table headers use `#64748B`.
-- **Semantic Status:** Status badges and progress indicators use crisp, accessible tints: **Emerald** (`#10B981` / `#ECFDF5`) for compliant or approved items, **Amber** (`#F59E0B` / `#FFFBEB`) for pending review, **Rose** (`#F43F5E` / `#FFF1F2`) for high-risk or non-compliant clauses, and **Blue** (`#2563EB` / `#EFF6FF`) for active AI processing.
+## Colour
+
+Tokens are defined in `src/index.css` under `@theme`. Semantic tones and row states are used as utilities (`text-danger`, `bg-row-hover`). Neutral slate text and borders are still written as raw hex in many components; the values below are the ones to use.
+
+| Role | Value | Notes |
+|---|---|---|
+| Canvas | `#F8FAFC` | App background |
+| Surface | `#FFFFFF` | Cards, tables, modals |
+| Hairline | `#E2E8F0` | Card and table borders |
+| Ink | `#0F172A` | Headings, primary text |
+| Ink body | `#475569` | Body copy |
+| Ink muted | `#64748B` | Metadata, table headers. Use on white or `#F8FAFC`, `row-hover` only |
+| Brand | `#2563EB` | Primary actions, focus ring, links |
+
+### Semantic tones
+
+Every tone has text, soft background and border values. `Chip` is the only component that should combine them.
+
+| Tone | Text | Soft | Border | Meaning |
+|---|---|---|---|---|
+| success | `#047857` | `#ECFDF5` | `#A7F3D0` | Compliant, ready |
+| warning | `#B45309` | `#FFFBEB` | `#FDE68A` | Pending review, medium risk |
+| danger | `#BE123C` | `#FFF1F2` | `#FECDD3` | High risk |
+| info | `#1D4ED8` | `#EFF6FF` | `#BFDBFE` | Processing, selected |
+| neutral | `#475569` | `#F1F5F9` | `#CBD5E1` | Not assessed, no data |
+
+**Green means checked.** Never show a success tone for something nobody has assessed. A requirement that no risk rule matched and no person reviewed shows the neutral "Not assessed" chip, not "Low Risk" (see `isRiskUnassessed` in `utils/rfpAnalyzer.ts`).
+
+**Status is never colour alone.** Every tone appears with a text label.
 
 ## Typography
 
-The type system pairs **Plus Jakarta Sans** for geometric, authoritative headings with **Inter** for high-legibility body copy, dense tables, and UI labels.
+Plus Jakarta Sans for headings, Inter for everything else, JetBrains Mono for requirement IDs and reference numbers. All three load from `@fontsource-variable` packages in `main.tsx`.
 
-- **Data & Numerals:** Apply `font-variant-numeric: tabular-nums` across all data tables, compliance percentages, contract values, and countdown timers so columns align vertically.
-- **Line Length:** Constrain long-form RFP requirement descriptions and AI summaries to `65ch–75ch` for comfortable scanning.
-- **Scale Adaptation:** Display sizes above `32px` scale down via `display-lg-mobile` (`28px`) on viewports under `640px` to preserve above-the-fold density.
+- Apply `tabular-nums` to values that align in columns: contract values, percentages, countdowns, counts.
+- Chips and uppercase micro labels are 11px semibold. They need 4.5:1 contrast, so use the tone pairs above.
+- Do not fade text with `opacity-*` to make it secondary. It breaks contrast. Use `ink-body`, `ink-muted` or `font-normal`.
 
-## Layout & Spacing
+## Layout
 
-The workspace uses a **12-column fluid grid** paired with a persistent, collapsible dark navy vertical sidebar (`240px` expanded, `64px` collapsed).
+- **Desktop (1024px and up):** sidebar expanded at 240px by default, content up to 1600px wide.
+- **Tablet (640px to 1023px):** sidebar defaults to the 64px icon rail.
+- **Mobile (below 640px):** sidebar becomes a 260px slide-over drawer opened from the top bar. Escape closes it and focus returns to the menu button.
+- No page may scroll sideways at 390px, 768px or 1440px (checked in step 15). Wide tables scroll inside their own container.
 
-- **Desktop (`> 1024px`):** The 12-column grid fills the remaining viewport width with `24px` (`margin`) outer padding and `16px` (`gutter`) column gaps. Split-pane views (such as an RFP document viewer alongside an AI compliance checklist) typically use a `7/5` or `6/6` column split.
-- **Tablet (`640px – 1024px`):** The sidebar collapses to its `64px` icon-only rail by default. Multi-column dashboards reflow into 2-column card grids.
-- **Mobile (`< 640px`):** The sidebar moves into a slide-over drawer triggered from a compact top bar. All grid columns stack to full width (`12` columns) with `16px` outer margins.
+## Elevation and shape
 
-## Elevation & Depth
+Hierarchy comes from hairline borders and surface contrast, not shadows. Overlays (modals, toasts) use a white surface, a hairline border and a diffused shadow.
 
-Hierarchy is achieved primarily through **low-contrast outlines** and subtle surface contrast rather than heavy drop shadows.
-
-- **Base Cards & Tables:** Rest flat on the `#F8FAFC` canvas using `#FFFFFF` fills and `1px solid #E2E8F0` hairline borders.
-- **Interactive & Hover States:** Cards that act as clickable triggers elevate subtly with a tight, low-opacity ambient shadow (`0 1px 2px rgba(15, 23, 42, 0.05)`).
-- **Overlays, Popovers & Modals:** Floating menus, command palettes, and drawers use `#FFFFFF` surfaces with a `1px solid #E2E8F0` border and a diffused ambient shadow (`0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04)`) to separate cleanly from dense underlying tables.
-
-## Shapes
-
-A **Soft** roundedness level (`0.25rem` base, `0.5rem` for `rounded-lg`, `0.75rem` for `rounded-xl`) keeps the interface crisp, structured, and suited for enterprise data density.
-
-- **Inputs, Buttons & Badges:** Use `0.375rem` (`6px`) to `0.25rem` (`4px`) radii for a sharp, tool-like feel.
-- **Cards, Tables & Modals:** Use `0.5rem` (`8px`) to `0.75rem` (`12px`) radii to soften container boundaries without wasting interior space.
-- **Status Pills:** Small semantic badges may use full pill rounding (`9999px`) when paired with compact `label-sm` typography to distinguish them from rectangular action buttons.
+| Element | Radius |
+|---|---|
+| Inputs, buttons | 6px |
+| Cards, tables | 8px |
+| Modals | 12px |
+| Chips, tabs | full pill |
 
 ## Components
 
-- **Buttons:** Primary actions use `#2563EB` fills with `#FFFFFF` text (`label-lg`). Secondary actions use `#FFFFFF` fills, `1px solid #E2E8F0` borders, and `#0F172A` text. Ghost buttons use transparent backgrounds with `#475569` text and `#F1F5F9` hover states.
-- **Status Badges & Chips:** Compact, high-contrast pills (`22px` height) with `1px` tinted borders and semantic backgrounds (Emerald, Amber, Rose, Blue) to indicate compliance status, risk level, or AI extraction state.
-- **Compact Data Tables:** Header rows sit on `#F8FAFC` with `label-sm` uppercase `#64748B` text and `1px solid #E2E8F0` bottom borders. Body rows use `44px`–`48px` height, `#FFFFFF` background, `#F8FAFC` hover states, and tabular numerals.
-- **Cards:** `#FFFFFF` containers with `1px solid #E2E8F0` borders, `16px` (`space-md`) or `24px` (`space-lg`) internal padding, and clear header/body separation.
-- **Input Fields:** `36px`–`40px` height, `#FFFFFF` background, `1px solid #E2E8F0` border, `#64748B` placeholder text, and a `2px` `#2563EB` focus ring.
-- **Checkboxes & Radio Buttons:** `16px` controls with `1px solid #CBD5E1` borders when unchecked and `#2563EB` fills when selected.
-- **Lists:** Clean vertical stacks separated by `1px solid #E2E8F0` dividers, ideal for requirement checklists and activity logs.
-- **Progress Bars:** `6px` height tracks in `#E2E8F0` with `#2563EB` (or semantic emerald/amber) fills, paired with right-aligned `label-md` percentage readouts.
+Primitives live in `src/components/ui/`.
+
+### Button
+
+`<Button variant size>`. Variants: `primary` (brand fill), `secondary` (white, hairline border), `danger`, `ghost`. Sizes: `md` (36px), `sm` (32px). Defaults to `type="button"`. `buttonClasses()` returns the same styling for non-button elements.
+
+### Card
+
+`<Card as="div | section | article | form | li">`: white, 1px hairline, 8px radius. Use `as="section"` with an `aria-label` for landmark regions.
+
+### Chip and status badges
+
+`<Chip tone>` is the single pill style: 22px high, full radius, 11px semibold, tinted border. `chipClasses(tone, extra)` lets a button match it. `StatusBadge.tsx` builds every badge on top of `Chip`:
+
+- `ComplianceStatusBadge`: compliant (success), pending (warning), high risk (danger), processing (info)
+- `TenderStageBadge`: Ready to Submit, In Review, High Risk, Extracting
+- `RiskSeverityBadge`: Low, Medium, High, or neutral "Not assessed" via `unassessed`
+
+Section tabs and filter chips use the same pill language (`bg-info-soft text-info` when active).
+
+### EmptyState and KpiCard
+
+`<EmptyState icon title description action size="page | section">` for pages or panels with no data. `KpiCard` and `AnimatedNumber` show headline metrics; the animated number exposes only its final value to screen readers.
+
+### Tables and rows
+
+Header row on `#F8FAFC` with 11px uppercase `ink-muted` labels. Body rows:
+
+- **Hover and keyboard focus:** `bg-row-hover` plus a 3px `brand` accent bar on the first cell (`group-hover` and `group-focus-within`).
+- **Whole row is the click target** for the primary action. Secondary actions (delete) must `stopPropagation`.
+- **Primary action stays reachable:** the Action column is `sticky right-0` with `bg-inherit` so it never scrolls out of view in a narrow card. Row actions are icon buttons with an `aria-label`.
+
+### Clause cards (Document Analyzer)
+
+Neutral white surface so a page of pending clauses is not a wall of amber.
+
+- **Status:** a 3px left bar (slate pending, rose high risk, emerald compliant, blue processing). High-risk and compliant clauses also show a text chip. High risk gets a faint rose tint.
+- **Selected:** `bg-row-selected`, blue border, 2px soft ring, and a "Selected" chip with a check icon. Unselected cards show an "Inspect" chip button.
+- Text inside a selected card must be `ink-body` or darker (`ink-muted` does not reach 4.5:1 on `row-selected`).
+
+### Forms
+
+36 to 40px controls, white fill, hairline border, 2px brand focus ring. Labels are always associated with inputs.
+
+### Dialogs, toasts, errors
+
+- Dialogs use `role="dialog"` with `useDialogFocus`: focus moves in on open, stays trapped, and returns to the trigger on Escape or close.
+- Toasts use `role="status"`.
+- `ErrorBoundary` (`variant="view"` per page, `variant="page"` around the workspace) shows a retry card instead of a blank page. A failed page download offers only "Reload page", because React caches failed lazy imports. The page boundary sits inside the signed-in gate so retrying never signs the person out.
+
+## Content conventions
+
+| Situation | Write |
+|---|---|
+| Unknown value | `—` |
+| Source with no page number (DOCX, XLSX) | `No page ref` |
+| Source with page number | `p. 12` (use `pageLabel()` from `utils/tenderMetrics`) |
+| Unknown page count | omit it, never `— pp` |
+| Unestimated win probability | `Win prob. —` |
+| Unassessed risk | `Not assessed` |
+
+## Interaction states
+
+| State | Treatment |
+|---|---|
+| Hover (row, card) | `row-hover` tint |
+| Keyboard focus | 2px `brand` outline, 2px offset (global `:focus-visible`); sidebar uses a white ring on the blue gradient |
+| Selected | `row-selected` tint, brand border, "Selected" chip |
+| Disabled | 50% opacity on the control, never on text that must be read |
+| Reduced motion | `prefers-reduced-motion` disables all animation and transitions |
+
+## Accessibility
+
+Verified in step 15 with axe-core 4.14.1 (WCAG 2.0, 2.1, 2.2 A and AA plus best-practice rules) on the login screen and all 9 workspace pages at 1440px, 768px and 390px, and on the upload dialog and the error screen, plus manual keyboard testing.
+
+**Result: 0 violations.**
+
+- **Keyboard:** first Tab stop is a "Skip to main content" link that moves focus to `<main id="main-content">`. The first 22 tab stops (sidebar, top bar, Overview controls) all show a visible focus indicator, and the upload dialog traps focus and returns it to its trigger.
+- **Landmarks and headings:** one `<main>`, labelled navs, one `<h1>` per page. Pages without a visible `<h1>` get a screen-reader-only one (`VIEWS_WITHOUT_OWN_H1` in `App.tsx`). Each page sets `document.title` to `<Page> · TenderIQ`.
+- **Names:** an accessible name must contain the visible text (WCAG 2.5.3). Sidebar items drop `aria-label` when the label is visible and use it only in the icon-only rail. Buttons whose visible text is short (the upload "browse" link) use an `aria-label` that contains that text. Decorative images use `alt=""`.
+- **Motion:** all animation is disabled under `prefers-reduced-motion`.
+
+### Verified contrast pairs
+
+| Pair | Ratio |
+|---|---|
+| Chip text on soft tint: success / warning / danger / info / neutral | 5.21 / 4.84 / 5.72 / 6.16 / 6.92 |
+| `ink-muted` on white / `#F8FAFC` / `row-hover` | 4.76 / 4.55 / 4.51 |
+| `ink-body` on `row-selected` | 6.96 |
+| Brand link on white | 5.17 |
+| White on sidebar active item (worst point, `#1D4ED8`) | 4.90 |
+| `blue-50` on sidebar (worst point) | 6.16 |
+| White on count badge (`rose-600`) | 4.70 |
+
+### Known gaps
+
+These are advisory, not WCAG A/AA text failures, and are left for a design decision:
+
+- **Input borders** (`#E2E8F0` on white, 1.2:1) are below the 3:1 non-text contrast guidance for form-control boundaries (WCAG 1.4.11). Raising them to about `#8A97AB` would fix it and visibly changes every field.
+- **Decorative icons** in `#94A3B8` (empty states, field icons) carry no meaning of their own. Interactive icons must be `#64748B` or darker.
+- **Unused token:** `ink-muted` and the radius tokens exist but components still write the raw values.
+
+### How to re-run the audit
+
+Inject `axe-core` into each screen with Playwright and run it with `runOnly` tags `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice`. Freeze animations first (`animation: none; transition: none`), because mid-fade frames produce false contrast failures. Elements on the sidebar gradient are reported as "needs review" by axe; check those by calculation against the lightest gradient stop.

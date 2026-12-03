@@ -330,7 +330,7 @@ export function AnswerLibraryView({
                     type="button"
                     onClick={() => onDeleteEntry(entry.id)}
                     aria-label={`Delete ${entry.title}`}
-                    className="p-1.5 rounded-md text-[#94A3B8] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors shrink-0"
+                    className="p-1.5 rounded-md text-[#64748B] hover:text-[#BE123C] hover:bg-[#FFF1F2] transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

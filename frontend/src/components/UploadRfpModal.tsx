@@ -385,7 +385,7 @@ export function UploadRfpModal({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  aria-labelledby="rfp-files-label"
+                  aria-label="Browse tender package files"
                   className="font-medium text-[#2563EB] hover:text-[#1D4ED8] underline-offset-2 hover:underline"
                 >
                   browse

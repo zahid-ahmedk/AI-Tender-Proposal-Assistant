@@ -378,7 +378,7 @@ export function DeadlinesView({
             <h2
               className={`px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide border-b border-[#E2E8F0] ${BUCKET_TONE[bucket]}`}
             >
-              {BUCKET_LABELS[bucket]} <span className="tabular-nums opacity-70">· {entries.length}</span>
+              {BUCKET_LABELS[bucket]} <span className="tabular-nums font-normal">· {entries.length}</span>
             </h2>
             <ul className="divide-y divide-[#F1F5F9]">{entries.map(renderEntry)}</ul>
           </Card>

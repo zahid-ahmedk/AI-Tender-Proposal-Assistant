@@ -1,6 +1,7 @@
 ﻿import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileSearch, Plus } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { VIEW_LABELS } from './components/TopBar';
 import type {
   AnswerLibraryEntry,
   AppView,
@@ -48,6 +49,9 @@ const importDeadlines = () => import('./components/DeadlinesView');
 const DeadlinesView = lazy(() => importDeadlines().then((m) => ({ default: m.DeadlinesView })));
 const importChecklist = () => import('./components/DocumentChecklistView');
 const DocumentChecklistView = lazy(() => importChecklist().then((m) => ({ default: m.DocumentChecklistView })));
+/** These pages have no visible <h1> of their own, so App supplies a screen-reader-only one. */
+const VIEWS_WITHOUT_OWN_H1 = new Set<AppView>(['register', 'analyzer', 'checklist', 'clarifications', 'deadlines']);
+
 const PAGE_PRELOADERS = [
   importAnalyzer,
   importMatrix,
@@ -133,6 +137,11 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   // A new page should start at the top, not at the previous page's scroll position.
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+  }, [activeView]);
+
+  // Each page gets its own tab/window title so screen-reader users hear where they are.
+  useEffect(() => {
+    document.title = `${VIEW_LABELS[activeView]} · TenderIQ`;
   }, [activeView]);
 
   // Persist workspace state (debounced; flushed when the tab is hidden or closed)
@@ -320,6 +329,16 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   return (
     <div className="h-screen w-full flex bg-[#F8FAFC] text-[#0F172A] overflow-hidden">
+      <a
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[6px] focus:bg-white focus:px-4 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-[#1D4ED8] focus:shadow-lg focus:ring-2 focus:ring-[#2563EB]"
+      >
+        Skip to main content
+      </a>
       <Sidebar
         activeView={activeView}
         onSelectView={(view) => setActiveView(view)}
@@ -352,8 +371,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           </div>
         )}
 
-        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 overflow-y-auto focus:outline-none">
           <div key={activeView} className="tiq-view-in p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+            {VIEWS_WITHOUT_OWN_H1.has(activeView) && <h1 className="sr-only">{VIEW_LABELS[activeView]}</h1>}
             <ErrorBoundary variant="view">
             <Suspense fallback={<ViewFallback />}>
             {activeView === 'overview' && (

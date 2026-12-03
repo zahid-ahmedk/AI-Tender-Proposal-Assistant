@@ -7,8 +7,9 @@
 
   --color-canvas: #f8fafc;
   --color-surface: #ffffff;
-  --color-sidebar: #0f172a;
-  --color-sidebar-active: #111827;
+  /* Sidebar gradient: lightest stop is #1d4ed8 so white and blue-50 text stay at 4.5:1 or better */
+  --color-sidebar-from: #1d4ed8;
+  --color-sidebar-to: #1e3a8a;
   --color-brand: #2563eb;
   --color-brand-dark: #004ac6;
   --color-ink: #0f172a;
@@ -36,10 +37,10 @@
   --color-neutral-border: #cbd5e1;
 
   /* Interactive row / card states */
-  --color-row-hover: #f4f7fe;
+  --color-row-hover: #f6f9ff;
   --color-row-selected: #eff6ff;
 
-  /* Radius scale from docs/design-system.md */
+  /* Radius scale (see docs/design-system.md). Components currently use the equivalent rounded-[6px]/[8px]/[12px]. */
   --radius-control: 6px;
   --radius-card: 8px;
   --radius-modal: 12px;

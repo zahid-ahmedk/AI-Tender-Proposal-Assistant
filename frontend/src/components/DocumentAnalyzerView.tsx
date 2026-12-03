@@ -219,21 +219,17 @@ export function DocumentAnalyzerView({
               />
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#64748B]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#64748B]">
               <span className="font-medium text-[#475569]">
                 {activeTender.issuingAuthority}
               </span>
-              <span aria-hidden="true">·</span>
               <span className="tabular-nums font-medium text-[#0F172A]">
                 {formatCurrencyFull(activeTender.contractValue)}
               </span>
-              <span aria-hidden="true">·</span>
               <span className="tabular-nums">
                 {formatDeadlineLabel(activeTender.deadlineDate)} ({activeTender.deadlineDate})
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{activeTender.pageCount ?? '—'} pages</span>
-              <span aria-hidden="true">·</span>
+              {activeTender.pageCount ? <span className="tabular-nums">{activeTender.pageCount} pages</span> : null}
               <span className="tabular-nums">
                 {stats.compliantCount} compliant, {stats.pendingCount} pending,{' '}
                 <strong className={stats.highRiskCount > 0 ? 'text-[#BE123C]' : 'text-[#047857]'}>

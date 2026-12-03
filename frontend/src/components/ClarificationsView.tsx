@@ -329,7 +329,7 @@ export function ClarificationsView({
                     : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
-                {f.label} <span className="tabular-nums opacity-80">{count}</span>
+                {f.label} <span className="tabular-nums font-normal">{count}</span>
               </button>
             );
           })}

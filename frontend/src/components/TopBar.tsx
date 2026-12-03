@@ -12,7 +12,7 @@ interface TopBarProps {
   onOpenUploadModal: () => void;
 }
 
-const VIEW_LABELS: Record<AppView, string> = {
+export const VIEW_LABELS: Record<AppView, string> = {
   overview: 'Overview',
   analyzer: 'Document Analyzer',
   matrix: 'Compliance Matrix',

@@ -129,7 +129,7 @@ function ShowcasePanel() {
         <h2 className="text-[26px] xl:text-[30px] leading-[1.15] font-semibold tracking-tight">
           Respond to tenders faster, with fewer surprises.
         </h2>
-        <p className="mt-2.5 text-sm leading-relaxed text-blue-100 [@media(max-height:640px)]:hidden">
+        <p className="mt-2.5 text-sm leading-relaxed text-blue-50 [@media(max-height:640px)]:hidden">
           Turn complete tender packages into a structured compliance matrix, flag legal and commercial risks, and
           keep your whole bid team on the same page.
         </p>
