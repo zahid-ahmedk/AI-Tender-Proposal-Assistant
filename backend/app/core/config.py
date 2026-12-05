@@ -1,0 +1,39 @@
+import uuid
+from functools import lru_cache
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+    database_url: str = "postgresql+psycopg://tenderiq:tenderiq@localhost:5432/tenderiq"
+    cors_origins: str = "http://localhost:5173"
+
+    dev_auth_stub: bool = True
+    default_org_id: uuid.UUID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
+    storage_dir: str = "./storage"
+    max_upload_mb: int = 50
+    max_files_per_tender: int = 20
+
+    llm_provider: str = "openai"
+    llm_model: str = ""
+    llm_api_key: SecretStr | None = None
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def _no_auth_stub_in_production(self) -> "Settings":
+        if self.app_env == "production" and self.dev_auth_stub:
+            raise ValueError("DEV_AUTH_STUB must be false when APP_ENV=production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
