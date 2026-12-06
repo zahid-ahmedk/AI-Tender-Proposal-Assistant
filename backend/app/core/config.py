@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     storage_dir: str = "./storage"
     max_upload_mb: int = 50
     max_files_per_tender: int = 20
+    max_request_mb: int = 200  # whole multipart request; rejected early from Content-Length
 
     llm_provider: str = "openai"
     llm_model: str = ""

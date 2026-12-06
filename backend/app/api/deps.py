@@ -38,3 +38,14 @@ def get_ctx(
         db.add(Organization(id=org_id, name="Dev Organization", slug=f"dev-{org_id.hex[:8]}"))
         db.commit()
     return Ctx(org_id=org_id, user_id=_parse_uuid(x_user_id, "X-User-Id") if x_user_id else None)
+
+
+def get_storage():
+    from app.services.storage_service import LocalStorage
+    return LocalStorage(get_settings().storage_dir)
+
+
+def get_session_factory():
+    """Background tasks open their own session; tests override this."""
+    from app.db.session import SessionLocal
+    return SessionLocal

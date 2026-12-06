@@ -11,7 +11,8 @@ IDs are UUID strings. Dates are ISO 8601 (`YYYY-MM-DD` for date-only, full times
 ```json
 { "error": { "code": "validation_error", "message": "Human readable", "details": [{ "field": "deadlineDate", "message": "Required" }] } }
 ```
-Codes: `validation_error` 422, `not_found` 404, `conflict` 409 (e.g. duplicate file, job already running), `file_too_large` 413, `unsupported_file_type` 415, `forbidden` 403, `extraction_failed` 422, `internal_error` 500.
+Codes: `validation_error` 422, `not_found` 404, `conflict` 409 (e.g. duplicate file, job already running), `file_too_large` 413, `unsupported_file_type` 415, `file_limit_exceeded` 409, `forbidden` 403, `internal_error` 500.
+In upload results the same codes appear per file. Extraction failures are not HTTP errors; they appear on the document as `errorCode`: `no_text_extracted`, `pdf_encrypted`, `corrupt_file`, `extraction_failed`.
 
 **Pagination** on lists: `?limit=50&offset=0` -> `{ "items": [...], "total": 123 }`.
 
@@ -44,23 +45,42 @@ Codes: `validation_error` 422, `not_found` 404, `conflict` 409 (e.g. duplicate f
 ```
 `stage` values: `extracting`, `in_review`, `high_risk`, `ready_to_submit` (the frontend maps these to its display labels).
 
-### Documents
+### Documents  (implemented)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/tenders/{id}/documents` | `multipart/form-data`, field `files` (one or many). PDF, DOCX, XLSX only. Returns per-file results |
-| GET | `/tenders/{id}/documents` | List of documents |
-| DELETE | `/documents/{id}` | Soft delete. Requirements sourced only from it are flagged `sourceRemoved: true`, not deleted |
+| POST | `/tenders/{id}/documents` | `multipart/form-data`, field `files` (one or many). PDF, DOCX, XLSX only. Always `200` with a per-file outcome |
+| GET | `/tenders/{id}/documents` | `{ items: Document[], total }` |
+| DELETE | `/documents/{id}` | `204`. Soft delete; the stored file and extracted text are removed. Requirements that cited it keep their source text and get `sourceRemoved: true` |
+| GET | `/tenders/{id}/documents/{docId}/blocks` | Extracted text with its position. `?pageNumber=&limit=200&offset=0`. Use it to check what was read from a file |
 
-Upload response (`207`-style, always `200` with per-file outcome):
+Upload response:
 ```json
 { "results": [
   { "fileName": "RFP.pdf", "status": "accepted", "document": { } },
-  { "fileName": "RFP-copy.pdf", "status": "rejected", "error": { "code": "conflict", "message": "Duplicate of RFP.pdf" } }
+  { "fileName": "RFP-copy.pdf", "status": "rejected", "error": { "code": "conflict", "message": "Duplicate of 'RFP.pdf' already in this tender" } }
 ] }
 ```
-**Document**: `{ id, tenderId, name, kind: "pdf|docx|xlsx", size, pages: number|null, sha256, processingStatus: "uploaded|extracting|extracted|failed", errorMessage: string|null, uploadedAt }` (maps to `SourceFileInfo` plus status).
+A rejected file never blocks the others in the same request. An accepted file starts with `processingStatus: "uploaded"`; extraction then runs in the background, so poll `GET .../documents` until every document is `extracted` or `failed`.
 
-Limits (configurable): 50 MB per file, 20 files per tender.
+**Document**
+```json
+{ "id": "uuid", "tenderId": "uuid", "name": "RFP.pdf", "kind": "pdf", "size": 482113, "pages": 184,
+  "sha256": "...", "processingStatus": "uploaded|extracting|extracted|failed",
+  "errorCode": null, "errorMessage": null,
+  "warnings": ["Page 3 has no extractable text (possibly a scanned image). OCR is not supported yet."],
+  "blockCount": 412, "uploadedAt": "2026-12-06T10:00:00Z" }
+```
+`pages` is `null` for DOCX and XLSX. `warnings` lists anything the extractor could not read; show it to the user. `size` is bytes.
+
+**Block**
+```json
+{ "id": "uuid", "blockIndex": 14, "blockType": "heading|paragraph|table_row|sheet_row",
+  "pageNumber": 12, "sectionRef": "4.2", "sheetName": null, "rowNumber": null,
+  "text": "4.2.1 The Contractor shall ...", "meta": { "clauseRef": "4.2.1" } }
+```
+`pageNumber` is set for PDFs only. `sheetName`/`rowNumber` are set for XLSX rows (`rowNumber` is the real Excel row). Table rows carry `meta.cells`, `meta.tableIndex` and `meta.rowIndex`. `sectionRef` and `meta.clauseRef` are detected from numbering and are heuristics.
+
+Limits (configurable): 50 MB per file, 20 documents per tender, 200 MB per request.
 
 ### Analysis
 | Method | Path | Notes |
@@ -116,7 +136,7 @@ Every list item carries a `source` (Source reference) where available.
 
 Item shapes are identical to the frontend types `ChecklistItem`, `ReferencedDocument`, `Clarification`, `Milestone`.
 
-**Planned follow-ups (not in the initial list, needed by the existing frontend screens):** `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}`, `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, `DELETE /tenders/{id}`, `GET /tenders/{id}/documents/{docId}/blocks` (text viewer). Proposed for the next contract revision, and I'll not build them until you confirm.
+**Planned follow-ups (not in the initial list, needed by the existing frontend screens):** `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}`, `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, `DELETE /tenders/{id}`. Proposed for the next contract revision, and I'll not build them until you confirm.
 
 ## 3. Status mapping
 

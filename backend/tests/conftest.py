@@ -10,13 +10,15 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
+from app.api.deps import get_session_factory, get_storage
 from app.db.session import get_db
+from app.services.storage_service import LocalStorage
 from app.main import app
 from app import models as _models  # noqa: F401  (register tables)
 
 
 @pytest.fixture()
-def client():
+def client(tmp_path):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 
     @event.listens_for(engine, "connect")
@@ -30,8 +32,12 @@ def client():
         with Session() as db:
             yield db
 
+    storage = LocalStorage(tmp_path / "storage")
     app.dependency_overrides[get_db] = _get_db
+    app.dependency_overrides[get_session_factory] = lambda: Session
+    app.dependency_overrides[get_storage] = lambda: storage
     with TestClient(app, raise_server_exceptions=False) as c:
+        c.session_factory, c.storage = Session, storage
         yield c
     app.dependency_overrides.clear()
 
@@ -47,3 +53,8 @@ VALID = {
     "contractValue": 1200000,
     "deadlineDate": "2027-02-01",
 }
+
+
+@pytest.fixture()
+def tender_id(client):
+    return client.post("/api/tenders", json=VALID, headers=ORG_A).json()["id"]

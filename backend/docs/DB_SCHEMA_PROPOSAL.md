@@ -100,3 +100,5 @@ Also stores the final tender sign-off (`kind = sign_off`, `note`, `open_items`).
 - `checklist_items.group` became `group_name` (`group` is a reserved SQL word).
 - `analysis_jobs.result` (JSON) stores the validated metadata/scope/submission payload served by `GET /tenders/{id}/analysis`.
 - `compliance_reviews` and `compliance_decisions` are separate tables, so the AI result and the human history stay distinguishable (16 tables in total).
+- `document_versions.warnings` (JSON) was added in migration `0002`: things the extractor could not read (blank/scanned pages, hidden sheets, automatic numbering).
+- The unique `(tender_id, sha256)` constraint became a plain index; duplicates are checked in the service against non-deleted documents only, so a deleted file can be uploaded again.

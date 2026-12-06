@@ -9,9 +9,20 @@ FastAPI + PostgreSQL + SQLAlchemy 2 + Alembic. Contract with the frontend: `docs
 | Project scaffold, config, error envelope | done |
 | 16 database tables + Alembic migration `0001` | done |
 | Tenders API (`POST/GET/GET{id}/PATCH`) with organisation isolation | done, 13 tests |
-| Document upload + PDF/DOCX/XLSX extraction | next |
-| LLM requirement extraction with source traceability | after that |
+| Document upload + PDF/DOCX/XLSX extraction + block viewer | done (49 tests in total) |
+| LLM requirement extraction with source traceability | next |
 | Compliance engine, checklist, clarifications, deadlines, reviews | after that |
+
+## What document extraction does
+
+Upload files at `POST /api/tenders/{id}/documents`; text is extracted in the background and stored as *blocks* (separate from the original file) with its position. Inspect results at `GET /api/tenders/{id}/documents/{docId}/blocks`.
+
+- **PDF:** text per page with page numbers; tables become `table_row` blocks.
+- **DOCX:** headings, paragraphs and tables in document order; headers/footers; nested and merged table cells.
+- **XLSX:** every sheet (including hidden) and every non-empty row with real row numbers and column letters.
+- Files are checked by content, not only extension; size, count and duplicate limits apply; stored under random names.
+
+**Known limits (reported as `warnings` or `errorCode` where detectable):** scanned/image-only PDFs have no OCR yet; password-protected PDFs are rejected; Word automatic numbering is not in the file text, so those clause numbers are missing; text boxes and footnotes in DOCX and charts/images are not extracted; XLSX formulas are read as the values Excel last saved; clause/section detection is a heuristic.
 
 ## Setup
 
