@@ -10,8 +10,8 @@ FastAPI + PostgreSQL + SQLAlchemy 2 + Alembic. Contract with the frontend: `docs
 | 16 database tables + Alembic migration `0001` | done |
 | Tenders API (`POST/GET/GET{id}/PATCH`) with organisation isolation | done, 13 tests |
 | Document upload + PDF/DOCX/XLSX extraction + block viewer | done (49 tests in total) |
-| LLM requirement extraction with source traceability | next |
-| Compliance engine, checklist, clarifications, deadlines, reviews | after that |
+| AI analysis (requirements, checklist, clarifications, deadlines) with source checking; local fake model + OpenAI adapter | done (109 tests in total) |
+| Compliance assessment against company evidence; authentication and roles; checklist/clarification/deadline edit endpoints | next |
 
 ## What document extraction does
 
@@ -23,6 +23,20 @@ Upload files at `POST /api/tenders/{id}/documents`; text is extracted in the bac
 - Files are checked by content, not only extension; size, count and duplicate limits apply; stored under random names.
 
 **Known limits (reported as `warnings` or `errorCode` where detectable):** scanned/image-only PDFs have no OCR yet; password-protected PDFs are rejected; Word automatic numbering is not in the file text, so those clause numbers are missing; text boxes and footnotes in DOCX and charts/images are not extracted; XLSX formulas are read as the values Excel last saved; clause/section detection is a heuristic.
+
+## AI analysis
+
+`POST /api/tenders/{id}/analyze` returns a job ID at once; poll `GET /api/analysis-jobs/{id}`, then read `GET /api/tenders/{id}/analysis`, `/requirements`, `/checklist`, `/missing-documents`, `/clarifications` and `/deadlines`. Full shapes are in `docs/API_CONTRACT.md`.
+
+**Providers.** `LLM_PROVIDER=fake` (default) is a local rule-based stand-in: it needs no key, nothing leaves your machine, and its quality is far below a real model; use it to develop and test. `LLM_PROVIDER=openai` calls an external API and needs `LLM_API_KEY` and `LLM_MODEL` in `.env`. The call is refused unless the organisation has been approved for external AI use:
+
+```sql
+UPDATE organizations SET llm_external_allowed = true WHERE id = '<organisation id>';
+```
+
+Only do this after the client has approved sending their tender text to the provider. There is deliberately no API endpoint for it yet; it needs authentication and an admin role first. The OpenAI adapter is tested against a mocked HTTP transport only; it has not been run against the live API.
+
+**What is enforced.** The AI never sets compliance (everything starts `not_assessed` or `needs_human_review`). Every item must quote the document; the backend checks the quote exists in the cited block, takes page/section/clause from the stored block, and drops anything it cannot verify (reported in `warnings` and `stats`). Tender text is passed to the model as delimited, untrusted data. A rerun never overwrites anything a person has reviewed.
 
 ## Setup
 

@@ -102,3 +102,4 @@ Also stores the final tender sign-off (`kind = sign_off`, `note`, `open_items`).
 - `compliance_reviews` and `compliance_decisions` are separate tables, so the AI result and the human history stay distinguishable (16 tables in total).
 - `document_versions.warnings` (JSON) was added in migration `0002`: things the extractor could not read (blank/scanned pages, hidden sheets, automatic numbering).
 - The unique `(tender_id, sha256)` constraint became a plain index; duplicates are checked in the service against non-deleted documents only, so a deleted file can be uploaded again.
+- No schema change in the AI-analysis step. `analysis_jobs.result` holds the analysis payload; requirements and their reviews, checklist items, missing documents, clarifications and deadlines are written in one transaction when a job succeeds.

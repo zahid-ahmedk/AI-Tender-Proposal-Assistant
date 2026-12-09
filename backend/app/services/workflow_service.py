@@ -1,0 +1,104 @@
+import re
+from datetime import date
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import Ctx
+from app.core.errors import AppError
+from app.models import ChecklistItem, Clarification, Deadline, MissingDocument, Requirement, ReviewAssignment, Tender
+from app.schemas.display import CATEGORY_IN, CATEGORY_OUT, GROUP_OUT, SEVERITY_IN, SEVERITY_OUT, lower_in
+from app.schemas.workflow import (
+    ChecklistEvidence, ChecklistItemOut, ChecklistResponse, ClarificationCreate, ClarificationList, ClarificationOut,
+    DeadlineResponse, MilestoneOut, MissingDocumentList, ReferencedDocumentOut, ReviewAssignmentOut, ReviewList,
+    SubmissionDeadline,
+)
+from app.services.activity_service import log_activity
+
+
+def _scope(model, tender: Tender, ctx: Ctx):
+    return [model.tender_id == tender.id, model.organization_id == ctx.org_id]
+
+
+def _referenced(m: MissingDocument) -> ReferencedDocumentOut:
+    return ReferencedDocumentOut(
+        id=m.id, label=m.label, clause_ref=m.clause_ref, page_number=m.page_number, quote=m.evidence_text,
+        requirement_id=m.requirement_id, missing_from_package=m.availability == "missing_from_package",
+        resolved=m.review_status == "resolved", availability=m.availability, review_status=m.review_status)
+
+
+def list_missing(db: Session, ctx: Ctx, tender: Tender) -> MissingDocumentList:
+    rows = db.scalars(select(MissingDocument).where(*_scope(MissingDocument, tender, ctx))
+                      .order_by(MissingDocument.created_at, MissingDocument.label)).all()
+    return MissingDocumentList(items=[_referenced(m) for m in rows], total=len(rows))
+
+
+def get_checklist(db: Session, ctx: Ctx, tender: Tender) -> ChecklistResponse:
+    rows = db.scalars(select(ChecklistItem).where(*_scope(ChecklistItem, tender, ctx))
+                      .order_by(ChecklistItem.created_at, ChecklistItem.name)).all()
+    items = [ChecklistItemOut(
+        id=c.id, catalog_id=c.catalog_id, name=c.name, group=GROUP_OUT[c.group_name], source=c.source,
+        status=c.status, owner_id=c.owner_id, note=c.note, mandatory=c.mandatory,
+        evidence=ChecklistEvidence(clause_ref=c.evidence_clause_ref, page_number=c.evidence_page,
+                                   quote=c.evidence_quote, requirement_id=c.evidence_requirement_id,
+                                   mentions=c.evidence_mentions) if c.evidence_quote else None) for c in rows]
+    return ChecklistResponse(items=items, referenced_documents=list_missing(db, ctx, tender).items)
+
+
+def _clarification(c: Clarification) -> ClarificationOut:
+    return ClarificationOut(
+        id=c.id, ref=c.ref, question=c.question, category=CATEGORY_OUT[c.category], priority=SEVERITY_OUT[c.priority],
+        status=c.status, kind=c.kind, owner_id=c.owner_id, clause_ref=c.clause_ref, page_number=c.page_number,
+        requirement_id=c.requirement_id, created_at=c.created_at, submitted_at=c.submitted_at,
+        answered_at=c.answered_at, response=c.response, created_by_ai=c.created_by_ai)
+
+
+def list_clarifications(db: Session, ctx: Ctx, tender: Tender) -> ClarificationList:
+    rows = db.scalars(select(Clarification).where(*_scope(Clarification, tender, ctx))
+                      .order_by(Clarification.ref)).all()
+    return ClarificationList(items=[_clarification(c) for c in rows], total=len(rows))
+
+
+def create_clarification(db: Session, ctx: Ctx, tender: Tender, data: ClarificationCreate) -> ClarificationOut:
+    category, priority = lower_in(CATEGORY_IN, data.category), lower_in(SEVERITY_IN, data.priority)
+    problems = []
+    if category is None:
+        problems.append({"field": "category", "message": "must be Technical, Security, Legal, Commercial or General"})
+    if priority is None:
+        problems.append({"field": "priority", "message": "must be Low, Medium or High"})
+    if data.requirement_id and db.scalar(select(Requirement.id).where(
+            Requirement.id == data.requirement_id, Requirement.tender_id == tender.id,
+            Requirement.organization_id == ctx.org_id)) is None:
+        problems.append({"field": "requirementId", "message": "requirement not found in this tender"})
+    if problems:
+        raise AppError("validation_error", "Request validation failed", 422, problems)
+    refs = db.scalars(select(Clarification.ref).where(Clarification.tender_id == tender.id)).all()
+    number = max([int(m.group(1)) for r in refs if (m := re.fullmatch(r"CL-(\d+)", r))], default=0) + 1
+    c = Clarification(organization_id=ctx.org_id, tender_id=tender.id, ref=f"CL-{number:03d}",
+                      question=data.question.strip(), category=category, priority=priority, status="draft",
+                      kind="other", owner_id=data.owner_id, clause_ref=data.clause_ref, page_number=data.page_number,
+                      requirement_id=data.requirement_id, created_by_ai=False)
+    db.add(c)
+    db.flush()
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="clarification.created",
+                 entity_type="clarification", entity_id=c.id, tender_id=tender.id)
+    db.commit()
+    return _clarification(c)
+
+
+def get_deadlines(db: Session, ctx: Ctx, tender: Tender) -> DeadlineResponse:
+    rows = db.scalars(select(Deadline).where(*_scope(Deadline, tender, ctx), Deadline.kind != "submission")
+                      .order_by(Deadline.due_date, Deadline.label)).all()
+    return DeadlineResponse(
+        submission=SubmissionDeadline(date=tender.deadline_date) if tender.deadline_date else None,
+        items=[MilestoneOut(id=d.id, kind=d.kind, label=d.label, date=d.due_date, done=d.done, source=d.source,
+                            clause_ref=d.clause_ref, page_number=d.page_number) for d in rows])
+
+
+def list_reviews(db: Session, ctx: Ctx, tender: Tender) -> ReviewList:
+    rows = db.scalars(select(ReviewAssignment).where(*_scope(ReviewAssignment, tender, ctx))
+                      .order_by(ReviewAssignment.created_at)).all()
+    return ReviewList(items=[ReviewAssignmentOut(
+        id=r.id, kind=r.kind, requirement_id=r.requirement_id, checklist_item_id=r.checklist_item_id,
+        assignee_id=r.assignee_id, status=r.status, due_at=r.due_at, note=r.note, open_items=r.open_items,
+        created_at=r.created_at) for r in rows], total=len(rows))

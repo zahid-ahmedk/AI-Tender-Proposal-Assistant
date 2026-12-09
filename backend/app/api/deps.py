@@ -49,3 +49,8 @@ def get_session_factory():
     """Background tasks open their own session; tests override this."""
     from app.db.session import SessionLocal
     return SessionLocal
+
+
+def get_llm_client():
+    from app.services.llm.factory import build_llm_client
+    return build_llm_client(get_settings())

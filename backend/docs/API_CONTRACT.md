@@ -11,7 +11,7 @@ IDs are UUID strings. Dates are ISO 8601 (`YYYY-MM-DD` for date-only, full times
 ```json
 { "error": { "code": "validation_error", "message": "Human readable", "details": [{ "field": "deadlineDate", "message": "Required" }] } }
 ```
-Codes: `validation_error` 422, `not_found` 404, `conflict` 409 (e.g. duplicate file, job already running), `file_too_large` 413, `unsupported_file_type` 415, `file_limit_exceeded` 409, `forbidden` 403, `internal_error` 500.
+Codes: `validation_error` 422, `not_found` 404, `conflict` 409 (e.g. duplicate file, job already running), `file_too_large` 413, `unsupported_file_type` 415, `file_limit_exceeded` 409, `external_llm_not_allowed` 403, `llm_not_configured` 409, `forbidden` 403, `internal_error` 500.
 In upload results the same codes appear per file. Extraction failures are not HTTP errors; they appear on the document as `errorCode`: `no_text_extracted`, `pdf_encrypted`, `corrupt_file`, `extraction_failed`.
 
 **Pagination** on lists: `?limit=50&offset=0` -> `{ "items": [...], "total": 123 }`.
@@ -82,61 +82,74 @@ A rejected file never blocks the others in the same request. An accepted file st
 
 Limits (configurable): 50 MB per file, 20 documents per tender, 200 MB per request.
 
-### Analysis
+### Analysis  (implemented)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/tenders/{id}/analyze` | Body `{ "mode": "full" \| "rescan" }`. Returns `202 { jobId, status: "queued" }`. `409` if one is already running |
-| GET | `/analysis-jobs/{id}` | Poll for status |
-| GET | `/tenders/{id}/analysis` | Latest completed result (metadata, scope, summary) |
+| POST | `/tenders/{id}/analyze` | Body `{ "mode": "full" \| "rescan" }` (optional; both behave the same today). `202 { jobId, status: "queued", stage, progress }` |
+| GET | `/analysis-jobs/{id}` | Poll every 2 s until `succeeded` or `failed` |
+| GET | `/tenders/{id}/analysis` | The latest completed analysis. `404` until one has succeeded |
 
-**AnalysisJob**: `{ id, tenderId, status: "queued|running|succeeded|failed|cancelled", stage, progress: 0-100, errorMessage, startedAt, finishedAt }`. Poll every 2 s; stop on `succeeded` or `failed`. The frontend never waits on the analyze request itself.
+Errors on `analyze`: `409 conflict` (no documents, documents still being read, or an analysis already running), `403 external_llm_not_allowed` (see below), `409 llm_not_configured`.
+
+**AnalysisJob**: `{ id, tenderId, status: "queued|running|succeeded|failed|cancelled", stage, progress: 0-100, errorCode, errorMessage, provider, model, startedAt, finishedAt }`. `stage` goes `preparing`, `overview`, `requirements`, `submission`, `saving`, `done`. Failed jobs carry `errorCode` such as `llm_no_valid_output`, `llm_auth_failed`, `llm_timeout`, `llm_rate_limited`, `llm_output_truncated`, `no_text`, `analysis_failed` or `interrupted` (server restarted mid-run).
 
 **Analysis** (`GET /tenders/{id}/analysis`):
 ```json
-{
-  "jobId": "uuid",
-  "metadata": { "title": "", "refNumber": "", "issuingAuthority": "", "submissionDeadline": "", "submissionMethod": "", "contact": {} },
+{ "jobId": "uuid", "finishedAt": "...", "provider": "fake", "model": "rule-based",
+  "metadata": { "title": "...", "refNumber": "RFP-2026-014", "issuingAuthority": "...", "submissionDeadline": "2027-01-15",
+                "submissionMethod": "Etimad portal", "contact": { "name": null, "email": "...", "phone": null },
+                "sources": { "refNumber": { "documentId": "uuid", "fileName": "RFP.pdf", "pageNumber": 1, "sectionRef": null, "clauseRef": null, "sourceText": "..." } } },
   "scope": { "overview": "", "scopeOfWork": "", "technicalScope": "", "deliverables": [], "keyObligations": [], "milestones": [] },
-  "submissionRequirements": { "forms": [], "certifications": [], "registrations": [], "technicalProposal": [], "financialProposal": [], "supportingDocuments": [], "instructions": [] }
-}
+  "submissionRequirements": { "forms": [], "certifications": [], "registrations": [], "technicalProposal": [], "financialProposal": [], "supportingDocuments": [], "instructions": [] },
+  "stats": { "llmCalls": 7, "chunks": 3, "requirementsSaved": 7, "droppedUnverified": 0, "droppedInvalid": 0 },
+  "warnings": [] }
 ```
-Every list item carries a `source` (Source reference) where available.
+Each `submissionRequirements` item is `{ name, group, mandatory, source }` where `source` is a Source reference. `metadata` values appear only if their quote was found in the document; otherwise they are `null` and a warning explains why. `scope` is an AI-written summary and is not individually source-checked. Show `warnings` to the user.
 
-### Requirements and compliance
+**Trust rules the backend enforces**
+- The AI never sets compliance. Every requirement starts `not_assessed`, or `needs_human_review` when the obligation is unclear, the risk is high, or the source matched only approximately.
+- Page, section and clause come from the stored document block, never from the model. A quote that cannot be found in the text is dropped and counted in `stats.droppedUnverified`.
+- A rerun replaces untouched AI output only. Requirements with a human decision, owner, draft response or approval, and checklist items, clarifications and deadlines a person has touched, are kept. Clarification and requirement numbers are never reused.
+- Tender fields (`refNumber`, `deadlineDate`, `submissionMethod`, `contactDetails`, `executiveSummary`) are filled only when empty. `stage` moves from `extracting` to `in_review` (or `high_risk` when any requirement is high risk).
+- **Privacy gate:** with an external provider (`LLM_PROVIDER=openai`) the call is refused with `403 external_llm_not_allowed` unless the organisation has `llm_external_allowed = true` (off by default). The default provider `fake` is local, and nothing leaves the machine.
+
+### Requirements and compliance  (implemented)
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/tenders/{id}/requirements` | `?category=&status=&mandatory=&q=` |
+| GET | `/tenders/{id}/requirements` | `?category=Technical&status=needs_human_review&mandatory=true&q=text&limit&offset` -> `{ items, total }` |
 | PATCH | `/requirements/{id}` | Human edits: `status`, `comment`, `riskSeverity`, `riskNote`, `ownerId`, `draftResponse`, `responseApproved` |
 
-**Requirement** (superset of the frontend `RequirementItem`):
+**Requirement**
 ```json
-{
-  "id": "uuid", "reqCode": "REQ-014", "tenderId": "uuid", "title": "", "summary": "",
-  "category": "Technical", "obligation": "mandatory",
-  "clauseRef": "4.2.1", "sectionRef": "4.2", "pageNumber": 12,
-  "source": { }, "sourceQuote": "...",
-  "status": "needs_human_review", "riskSeverity": "High", "riskNote": "",
-  "confidence": 82, "ownerId": "uuid|null", "draftResponse": "", "responseApproved": false,
-  "statusSetByHuman": false,
-  "aiAssessment": { "status": "partially_compliant", "confidence": 82, "rationale": "", "evidence": [ { "documentId": "", "pageNumber": 3, "quote": "" } ] },
-  "decisions": [ { "id": "", "by": "uuid", "from": "partially_compliant", "to": "compliant", "comment": "", "at": "" } ]
-}
+{ "id": "uuid", "reqCode": "REQ-002", "tenderId": "uuid", "title": "", "summary": "",
+  "category": "Technical|Security|Legal|Commercial", "obligation": "mandatory|optional|unclear",
+  "clauseRef": "2.2", "sectionRef": "2", "pageNumber": 2,
+  "source": { "documentId": "uuid", "fileName": "RFP.pdf", "pageNumber": 2, "sectionRef": "2", "clauseRef": "2.2", "sourceText": "..." },
+  "sourceQuote": "...", "sourceRemoved": false,
+  "status": "not_assessed|needs_human_review|partially_compliant|compliant|non_compliant",
+  "riskSeverity": "Low|Medium|High", "riskNote": "", "confidence": null,
+  "ownerId": null, "draftResponse": "", "responseApproved": false, "statusSetByHuman": false,
+  "aiAssessment": { "status": "needs_human_review", "confidence": null, "rationale": "", "evidence": [] },
+  "decisions": [ { "id": "uuid", "by": "uuid|null", "fromStatus": "", "toStatus": "", "comment": "", "at": "" } ] }
 ```
-`aiAssessment` is read-only. `decisions` is the append-only human history. A `PATCH` that changes `status` creates a decision, and `comment` is required when moving to `compliant` from `non_compliant` or `needs_human_review`.
+`aiAssessment` is read-only and never changes. A `PATCH` that changes `status` appends a decision; a `comment` is required to move a `needs_human_review` or `non_compliant` requirement to `compliant`. `confidence` is `null` (not scored). The document sections used by the frontend's analyzer view are not provided yet.
 
-### Checklist, missing documents, clarifications, deadlines, reviews
-| Method | Path | Notes |
+### Checklist, missing documents, clarifications, deadlines, reviews  (implemented)
+| Method | Path | Response |
 |---|---|---|
-| GET | `/tenders/{id}/checklist` | `ChecklistItem[]` and `referencedDocuments[]` |
-| GET | `/tenders/{id}/missing-documents` | `ReferencedDocument[]` (extended with `availability`, `reviewStatus`) |
-| GET | `/tenders/{id}/clarifications` | `Clarification[]` |
-| POST | `/tenders/{id}/clarifications` | Body `{ question, category, priority, clauseRef?, pageNumber?, requirementId?, ownerId? }` -> `201` |
-| GET | `/tenders/{id}/deadlines` | `Milestone[]` plus the submission deadline |
-| GET | `/tenders/{id}/reviews` | Review assignments and sign-off |
+| GET | `/tenders/{id}/checklist` | `{ items: ChecklistItem[], referencedDocuments: ReferencedDocument[] }` |
+| GET | `/tenders/{id}/missing-documents` | `{ items: ReferencedDocument[], total }` |
+| GET | `/tenders/{id}/clarifications` | `{ items: Clarification[], total }` |
+| POST | `/tenders/{id}/clarifications` | Body `{ question, category?, priority?, clauseRef?, pageNumber?, requirementId?, ownerId? }` -> `201 Clarification` (`CL-nnn`, status `draft`) |
+| GET | `/tenders/{id}/deadlines` | `{ submission: { date, label } \| null, items: Milestone[] }` |
+| GET | `/tenders/{id}/reviews` | `{ items: ReviewAssignment[], total }` (empty until review assignment is built) |
 
-Item shapes are identical to the frontend types `ChecklistItem`, `ReferencedDocument`, `Clarification`, `Milestone`.
+- **ChecklistItem** `{ id, catalogId, name, group: "Forms & Declarations|Commercial|Technical|Company & Qualification", source: "detected|standard|manual", status: "missing|in_progress|ready|not_applicable", ownerId, note, mandatory, evidence: { clauseRef, pageNumber, quote, requirementId, mentions } \| null }`
+- **ReferencedDocument** `{ id, label, clauseRef, pageNumber, quote, requirementId, missingFromPackage, resolved, availability, reviewStatus }`. `missingFromPackage` is true when no uploaded file name or heading carries that label.
+- **Clarification** `{ id, ref, question, category, priority: "Low|Medium|High", status: "draft|submitted|answered|closed", kind: "ambiguity|conflict|missing_info|other", ownerId, clauseRef, pageNumber, requirementId, createdAt, submittedAt, answeredAt, response, createdByAi }`
+- **Milestone** `{ id, kind, label, date, done, source: "detected|manual", clauseRef, pageNumber }`. The submission deadline is returned separately as `submission`.
 
-**Planned follow-ups (not in the initial list, needed by the existing frontend screens):** `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}`, `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, `DELETE /tenders/{id}`. Proposed for the next contract revision, and I'll not build them until you confirm.
+**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, `DELETE /tenders/{id}`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
 
 ## 3. Status mapping
 

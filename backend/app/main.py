@@ -1,9 +1,10 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import documents, tenders
+from app.api.routes import analysis, checklist, clarifications, deadlines, documents, requirements, reviews, tenders
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.middleware import BodySizeLimit
@@ -11,7 +12,21 @@ from app.core.middleware import BodySizeLimit
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 settings = get_settings()
-app = FastAPI(title="TenderIQ API", version="0.1.0", docs_url="/docs", openapi_url="/openapi.json")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Work left 'running' by a process that no longer exists would otherwise stay stuck forever.
+    try:
+        from app.db.session import SessionLocal
+        from app.services.analysis_service import recover_interrupted_work
+        recovered = recover_interrupted_work(SessionLocal)
+        if recovered["jobs"] or recovered["documents"]:
+            logging.getLogger("tenderiq").warning("Marked interrupted work as failed: %s", recovered)
+    except Exception as exc:
+        logging.getLogger("tenderiq").warning("Startup recovery skipped (database not ready?): %s", type(exc).__name__)
+    yield
+
+
+app = FastAPI(title="TenderIQ API", version="0.2.0", docs_url="/docs", openapi_url="/openapi.json", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +40,8 @@ install_error_handlers(app)
 api = APIRouter(prefix="/api")
 api.include_router(tenders.router)
 api.include_router(documents.router)
+for _r in (analysis, requirements, checklist, clarifications, deadlines, reviews):
+    api.include_router(_r.router)
 app.include_router(api)
 
 

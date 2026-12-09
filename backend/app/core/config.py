@@ -20,9 +20,14 @@ class Settings(BaseSettings):
     max_files_per_tender: int = 20
     max_request_mb: int = 200  # whole multipart request; rejected early from Content-Length
 
-    llm_provider: str = "openai"
-    llm_model: str = ""
+    llm_provider: str = "fake"  # fake = local rule-based stand-in (nothing leaves the machine); openai = external
+    llm_model: str = ""  # required for openai; deliberately has no default so a retired model name never ships
     llm_api_key: SecretStr | None = None
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_timeout_s: int = 120
+    llm_chunk_chars: int = 24000
+    llm_max_chunks: int = 40
+    llm_retry_backoff_s: float = 2.0
 
     @property
     def cors_origin_list(self) -> list[str]:
