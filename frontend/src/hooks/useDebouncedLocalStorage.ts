@@ -11,7 +11,8 @@ export function useDebouncedLocalStorage(
   key: string,
   value: unknown,
   onResult?: (ok: boolean) => void,
-  delayMs = 400
+  delayMs = 400,
+  enabled = true
 ) {
   const latest = useRef(value);
   latest.current = value;
@@ -31,10 +32,11 @@ export function useDebouncedLocalStorage(
   }, [key]);
 
   useEffect(() => {
+    if (!enabled) return;
     dirty.current = true;
     const timer = window.setTimeout(flush, delayMs);
     return () => window.clearTimeout(timer);
-  }, [value, delayMs, flush]);
+  }, [value, delayMs, flush, enabled]);
 
   useEffect(() => {
     const onVisibility = () => {

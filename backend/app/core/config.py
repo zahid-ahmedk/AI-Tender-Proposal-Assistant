@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://tenderiq:tenderiq@localhost:5432/tenderiq"
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:3000,http://localhost:5173"  # the frontend dev server runs on 3000
 
     dev_auth_stub: bool = True
     default_org_id: uuid.UUID = uuid.UUID("00000000-0000-0000-0000-000000000001")

@@ -259,6 +259,8 @@ export interface UploadRfpInput {
   sourceFiles: string[];
   /** Type, size and pages of each uploaded file, for the document register. */
   sourceFileInfo?: SourceFileInfo[];
+  /** The original uploaded files. Sent to the backend when API mode is on. */
+  files?: File[];
   /** Text extracted from all source files, clauses separated by blank lines. */
   rawText: string;
   /** Page-aware blocks from the parser. Preferred over rawText when present. */

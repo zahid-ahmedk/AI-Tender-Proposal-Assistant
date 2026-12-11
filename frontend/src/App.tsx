@@ -31,6 +31,16 @@ import { ToastViewport, type ToastItem, type ToastTone } from './components/Toas
 import { ConfirmDeleteTenderModal } from './components/ConfirmDeleteTenderModal';
 import { removeTenderById } from './utils/tenderActions';
 import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
+import { API_ENABLED, describeApiError } from './api/client';
+import { requirementsApi, tendersApi } from './api/endpoints';
+import { isUuid, toRequirementItem, toRequirementUpdate } from './api/adapters';
+import {
+  loadAllTenders,
+  loadTenderRecord,
+  runAnalysis,
+  runUploadPipeline,
+  type PipelineProgress,
+} from './api/tenderLoader';
 
 // Pages other than the landing Overview load on demand, then are warmed up shortly after start.
 const importAnalyzer = () => import('./components/DocumentAnalyzerView');
@@ -92,9 +102,14 @@ function readStored<T>(key: string, fallback: T): T {
 }
 
 export default function App({ onSignOut }: { onSignOut?: () => void }) {
+  // API mode (VITE_API_URL set): tenders come from the backend. Otherwise seed data + localStorage as before.
   const [tenders, setTenders] = useState<TenderRecord[]>(() =>
-    readStored(STORAGE_KEYS.tenders, INITIAL_TENDERS)
+    API_ENABLED ? [] : readStored(STORAGE_KEYS.tenders, INITIAL_TENDERS)
   );
+  const [apiStatus, setApiStatus] = useState<'loading' | 'ready' | 'error'>(API_ENABLED ? 'loading' : 'ready');
+  const [apiError, setApiError] = useState('');
+  const [pipeline, setPipeline] = useState<{ title: string; progress: PipelineProgress } | null>(null);
+  const localOnlyWarned = useRef(false);
   const [libraryEntries, setLibraryEntries] = useState<AnswerLibraryEntry[]>(() =>
     readStored(STORAGE_KEYS.library, INITIAL_LIBRARY_ENTRIES)
   );
@@ -104,7 +119,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   const [activeView, setActiveView] = useState<AppView>('overview');
   const [activeTenderId, setActiveTenderId] = useState<string>(
-    () => tenders[0]?.id ?? INITIAL_TENDERS[0]?.id ?? ''
+    () => (API_ENABLED ? '' : tenders[0]?.id ?? INITIAL_TENDERS[0]?.id ?? '')
   );
   const [selectedRequirementId, setSelectedRequirementId] = useState<string | null>(
     null
@@ -145,7 +160,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   }, [activeView]);
 
   // Persist workspace state (debounced; flushed when the tab is hidden or closed)
-  useDebouncedLocalStorage(STORAGE_KEYS.tenders, tenders, (ok) => setStorageFull(!ok));
+  useDebouncedLocalStorage(STORAGE_KEYS.tenders, tenders, (ok) => setStorageFull(!ok), 400, !API_ENABLED);
   useDebouncedLocalStorage(STORAGE_KEYS.library, libraryEntries);
   useDebouncedLocalStorage(STORAGE_KEYS.rules, riskRules);
 
@@ -154,6 +169,40 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     const timer = window.setTimeout(() => PAGE_PRELOADERS.forEach((load) => load().catch(() => {})), 2500);
     return () => window.clearTimeout(timer);
   }, []);
+
+  const refreshTenders = useCallback(async (focusId?: string) => {
+    try {
+      const list = await loadAllTenders();
+      setTenders(list);
+      setActiveTenderId((prev) => focusId ?? (list.some((t) => t.id === prev) ? prev : list[0]?.id ?? ''));
+      setApiStatus('ready');
+      setApiError('');
+    } catch (error) {
+      setApiStatus('error');
+      setApiError(describeApiError(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (API_ENABLED) void refreshTenders();
+  }, [refreshTenders]);
+
+  /** Re-read one tender from the server and swap it into the list. */
+  const reloadTender = useCallback(async (tenderId: string) => {
+    try {
+      const fresh = await loadTenderRecord(tenderId);
+      setTenders((prev) => prev.map((t) => (t.id === tenderId ? fresh : t)));
+    } catch (error) {
+      pushToast(describeApiError(error), 'error');
+    }
+  }, [pushToast]);
+
+  /** The server cannot store some edits yet. Tell the person once per session instead of failing silently. */
+  const warnSessionOnly = useCallback((what: string) => {
+    if (localOnlyWarned.current) return;
+    localOnlyWarned.current = true;
+    pushToast(`${what} is not saved to the server yet. It will be lost when you reload.`, 'info');
+  }, [pushToast]);
 
   const activeTender = useMemo(
     () => tenders.find((t) => t.id === activeTenderId) ?? tenders[0],
@@ -189,6 +238,36 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
         };
       })
     );
+    if (API_ENABLED) {
+      void syncRequirement(tenderId, reqId, patch).then((message) => {
+        if (message) pushToast(message, 'error');
+      });
+    }
+  };
+
+  /** Save one requirement edit to the server. Returns an error message, or null on success. */
+  const syncRequirement = async (
+    tenderId: string,
+    reqId: string,
+    patch: Partial<RequirementItem>
+  ): Promise<string | null> => {
+    const { body, skipped } = toRequirementUpdate(patch);
+    if (skipped.includes('ownerId')) warnSessionOnly('Assigning an owner');
+    if (Object.keys(body).length === 0) return null;
+    try {
+      const saved = toRequirementItem(await requirementsApi.update(reqId, body));
+      setTenders((prev) =>
+        prev.map((t) =>
+          t.id === tenderId
+            ? { ...t, requirements: t.requirements.map((r) => (r.id === reqId ? { ...saved, ownerId: skipped.includes('ownerId') ? (patch.ownerId ?? '') : saved.ownerId } : r)) }
+            : t
+        )
+      );
+      return null;
+    } catch (error) {
+      void reloadTender(tenderId); // drop the optimistic change the server refused
+      return describeApiError(error);
+    }
   };
 
   const handleBulkUpdateRequirements = (
@@ -196,6 +275,24 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     patch: Partial<RequirementItem>
   ) => {
     const keySet = new Set(pairs.map((p) => `${p.tenderId}::${p.reqId}`));
+    if (API_ENABLED) {
+      pairs.forEach((p) => {
+        setTenders((prev) =>
+          prev.map((t) =>
+            t.id !== p.tenderId
+              ? t
+              : { ...t, requirements: t.requirements.map((r) => (r.id === p.reqId ? { ...r, ...patch, ...(patch.status !== undefined ? { statusSetByHuman: true } : {}) } : r)) }
+          )
+        );
+      });
+      void Promise.all(pairs.map((p) => syncRequirement(p.tenderId, p.reqId, patch))).then((results) => {
+        const failures = results.filter((m): m is string => m !== null);
+        if (failures.length > 0) {
+          pushToast(`${failures.length} of ${pairs.length} changes were not saved: ${failures[0]}`, 'error');
+        }
+      });
+      return;
+    }
     setTenders((prev) =>
       prev.map((tender) => ({
         ...tender,
@@ -217,9 +314,41 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   const handleUpdateTender = (tenderId: string, patch: Partial<TenderRecord>) => {
     setTenders((prev) => prev.map((t) => (t.id === tenderId ? { ...t, ...patch } : t)));
+    if (!API_ENABLED) return;
+
+    // Fields the backend stores. Everything else stays on this screen only for now.
+    const body: Record<string, unknown> = {};
+    const serverKeys = ['title', 'issuingAuthority', 'sector', 'refNumber', 'contractValue', 'currency', 'deadlineDate', 'executiveSummary', 'winProbability'] as const;
+    for (const key of serverKeys) {
+      if (key in patch) body[key] = patch[key] === '' ? null : patch[key];
+    }
+    if ('leadOwnerId' in patch) {
+      if (patch.leadOwnerId === '') body.leadOwnerId = null;
+      else if (isUuid(patch.leadOwnerId)) body.leadOwnerId = patch.leadOwnerId;
+      else warnSessionOnly('The lead owner');
+    }
+    const localOnly: Record<string, string> = {
+      checklist: 'Checklist changes',
+      referencedDocuments: 'Document confirmations',
+      clarifications: 'Clarification changes',
+      milestones: 'Deadline changes',
+      signOff: 'Sign-off',
+    };
+    for (const [key, label] of Object.entries(localOnly)) if (key in patch) warnSessionOnly(label);
+
+    if (Object.keys(body).length > 0) {
+      tendersApi.update(tenderId, body).catch((error) => {
+        pushToast(describeApiError(error), 'error');
+        void reloadTender(tenderId);
+      });
+    }
   };
 
   const handleRequestDeleteTender = (tenderId: string) => {
+    if (API_ENABLED) {
+      pushToast('Deleting a tender is not available on the server yet.', 'info');
+      return;
+    }
     setTenderPendingDeletion(tenders.find((t) => t.id === tenderId) ?? null);
   };
 
@@ -235,6 +364,10 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   };
 
   const handleSubmitNewRfp = (input: UploadRfpInput) => {
+    if (API_ENABLED) {
+      void runApiUpload(input);
+      return;
+    }
     const newTender = analyzeRfpText(input, riskRules);
     setTenders((prev) => [newTender, ...prev]);
     setActiveTenderId(newTender.id);
@@ -245,18 +378,56 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     );
   };
 
+  const runApiUpload = async (input: UploadRfpInput) => {
+    const files = input.files ?? [];
+    if (files.length === 0) {
+      pushToast('No files were attached to upload.', 'error');
+      return;
+    }
+    setPipeline({ title: input.title, progress: { stage: 'creating' } });
+    try {
+      const result = await runUploadPipeline(input, files, (progress) => setPipeline({ title: input.title, progress }));
+      await refreshTenders(result.tenderId);
+      setSelectedRequirementId(null);
+      setActiveView('analyzer');
+      pushToast(`Analyzed "${input.title}"`);
+      if (result.warnings.length > 0) {
+        pushToast(`${result.warnings.length} warning(s), e.g. ${result.warnings[0]}`, 'info');
+      }
+    } catch (error) {
+      pushToast(describeApiError(error), 'error');
+      await refreshTenders(); // the tender may exist on the server even though a later step failed
+    } finally {
+      setPipeline(null);
+    }
+  };
+
   const rescanTenderById = (tender: TenderRecord): TenderRecord => ({
     ...tender,
     requirements: tender.requirements.map((req) => rescanRequirement(req, riskRules)),
   });
 
   const handleRescanTender = (tenderId: string) => {
+    if (API_ENABLED) {
+      const title = tenders.find((t) => t.id === tenderId)?.title ?? 'Tender';
+      setPipeline({ title, progress: { stage: 'analyzing', percent: 0 } });
+      runAnalysis(tenderId, (progress) => setPipeline({ title, progress }))
+        .then(() => reloadTender(tenderId))
+        .then(() => pushToast('Analysis re-run. Your edits were kept.'))
+        .catch((error) => pushToast(describeApiError(error), 'error'))
+        .finally(() => setPipeline(null));
+      return;
+    }
     setTenders((prev) =>
       prev.map((t) => (t.id === tenderId ? rescanTenderById(t) : t))
     );
   };
 
   const handleRescanAllTenders = () => {
+    if (API_ENABLED) {
+      pushToast('Risk rules are applied by the server analysis. Open a tender and choose Rescan.', 'info');
+      return;
+    }
     setTenders((prev) => prev.map((t) => rescanTenderById(t)));
     pushToast('Risk rules applied to all tenders');
   };
@@ -360,6 +531,33 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenUploadModal={() => setUploadModalOpen(true)}
         />
+
+        {API_ENABLED && apiStatus === 'loading' && (
+          <div role="status" className="px-4 sm:px-6 py-2.5 bg-[#EFF6FF] border-b border-[#BFDBFE] text-[13px] text-[#1E40AF]">
+            Loading tenders from the server…
+          </div>
+        )}
+        {API_ENABLED && apiStatus === 'error' && (
+          <div role="alert" className="px-4 sm:px-6 py-2.5 bg-[#FEF2F2] border-b border-[#FECACA] text-[13px] text-[#991B1B] flex items-center gap-3">
+            <span>{apiError || 'Cannot reach the server.'}</span>
+            <button type="button" onClick={() => { setApiStatus('loading'); void refreshTenders(); }} className="font-semibold underline">
+              Try again
+            </button>
+          </div>
+        )}
+        {pipeline && (
+          <div role="status" aria-live="polite" className="px-4 sm:px-6 py-2.5 bg-[#EFF6FF] border-b border-[#BFDBFE] text-[13px] text-[#1E40AF]">
+            <strong className="font-semibold">{pipeline.title}:</strong>{' '}
+            {{
+              creating: 'creating the tender…',
+              uploading: 'uploading files…',
+              reading: 'reading the documents…',
+              analyzing: 'extracting requirements…',
+              loading: 'loading results…',
+            }[pipeline.progress.stage]}
+            {pipeline.progress.percent !== undefined && pipeline.progress.stage === 'analyzing' ? ` ${pipeline.progress.percent}%` : ''}
+          </div>
+        )}
 
         {storageFull && (
           <div

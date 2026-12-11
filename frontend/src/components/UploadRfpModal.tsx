@@ -25,6 +25,8 @@ type FileStatus = 'parsing' | 'ready' | 'error';
 
 interface PackageFile {
   id: string;
+  /** The original file, sent to the backend when it is enabled. */
+  file: File;
   name: string;
   size: number;
   status: FileStatus;
@@ -98,6 +100,7 @@ export function UploadRfpModal({
         file,
         entry: {
           id: `pkg-file-${nextFileId.current}`,
+          file,
           name: file.name,
           size: file.size,
           status: problem ? 'error' : 'parsing',
@@ -173,6 +176,7 @@ export function UploadRfpModal({
         size: f.size,
         pages: typeof f.pageCount === 'number' ? f.pageCount : null,
       })),
+      files: readyFiles.map((f) => f.file),
       rawText: readyFiles.map((f) => f.text).join('\n\n'),
       blocks: readyFiles.flatMap((f) => f.blocks),
       // Only report a total when every file knows its own page count.

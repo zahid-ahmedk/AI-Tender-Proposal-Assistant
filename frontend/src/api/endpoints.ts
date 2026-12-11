@@ -1,0 +1,64 @@
+import { request } from './client';
+import type {
+  ApiAnalysis,
+  ApiAnalysisJob,
+  ApiBlock,
+  ApiChecklistItem,
+  ApiClarification,
+  ApiClarificationCreate,
+  ApiDeadlines,
+  ApiDocument,
+  ApiList,
+  ApiReferencedDocument,
+  ApiRequirement,
+  ApiRequirementUpdate,
+  ApiTender,
+  ApiTenderCreate,
+  ApiUploadResult,
+} from './types';
+
+export const tendersApi = {
+  list: () => request<ApiList<ApiTender>>('/tenders', { query: { limit: 200 } }),
+  get: (id: string) => request<ApiTender>(`/tenders/${id}`),
+  create: (body: ApiTenderCreate) => request<ApiTender>('/tenders', { method: 'POST', body }),
+  update: (id: string, body: Partial<ApiTenderCreate> & { stage?: string; leadOwnerId?: string | null }) =>
+    request<ApiTender>(`/tenders/${id}`, { method: 'PATCH', body }),
+};
+
+export const documentsApi = {
+  list: (tenderId: string) => request<ApiList<ApiDocument>>(`/tenders/${tenderId}/documents`, { query: { limit: 100 } }),
+  upload: (tenderId: string, files: File[]) => {
+    const formData = new FormData();
+    for (const file of files) formData.append('files', file, file.name);
+    return request<{ results: ApiUploadResult[] }>(`/tenders/${tenderId}/documents`, { method: 'POST', formData });
+  },
+  remove: (documentId: string) => request<void>(`/documents/${documentId}`, { method: 'DELETE' }),
+  /** One page of extracted blocks. Use `allBlocks` to read a whole file. */
+  blocks: (tenderId: string, documentId: string, offset: number, limit = 200) =>
+    request<ApiList<ApiBlock>>(`/tenders/${tenderId}/documents/${documentId}/blocks`, { query: { limit, offset } }),
+};
+
+export const analysisApi = {
+  start: (tenderId: string) =>
+    request<{ jobId: string; status: string; stage: string; progress: number }>(`/tenders/${tenderId}/analyze`, {
+      method: 'POST',
+      body: { mode: 'full' },
+    }),
+  job: (jobId: string) => request<ApiAnalysisJob>(`/analysis-jobs/${jobId}`),
+  latest: (tenderId: string) => request<ApiAnalysis>(`/tenders/${tenderId}/analysis`),
+};
+
+export const requirementsApi = {
+  list: (tenderId: string, offset = 0, limit = 200) =>
+    request<ApiList<ApiRequirement>>(`/tenders/${tenderId}/requirements`, { query: { limit, offset } }),
+  update: (id: string, body: ApiRequirementUpdate) => request<ApiRequirement>(`/requirements/${id}`, { method: 'PATCH', body }),
+};
+
+export const workflowApi = {
+  checklist: (tenderId: string) =>
+    request<{ items: ApiChecklistItem[]; referencedDocuments: ApiReferencedDocument[] }>(`/tenders/${tenderId}/checklist`),
+  clarifications: (tenderId: string) => request<ApiList<ApiClarification>>(`/tenders/${tenderId}/clarifications`),
+  createClarification: (tenderId: string, body: ApiClarificationCreate) =>
+    request<ApiClarification>(`/tenders/${tenderId}/clarifications`, { method: 'POST', body }),
+  deadlines: (tenderId: string) => request<ApiDeadlines>(`/tenders/${tenderId}/deadlines`),
+};
