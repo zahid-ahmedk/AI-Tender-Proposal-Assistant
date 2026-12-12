@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Ctx
 from app.core.errors import AppError, Conflict, NotFound
-from app.models import ChecklistItem, Clarification, DocumentVersion, Requirement, Tender, TenderDocument
+from app.models import AnalysisJob, ChecklistItem, Clarification, DocumentVersion, Requirement, Tender, TenderDocument
 from app.schemas.tender import NON_NULLABLE_FIELDS, TenderCounts, TenderCreate, TenderOut, TenderUpdate
 from app.services.activity_service import log_activity
 
@@ -102,3 +103,29 @@ def update_tender(db: Session, ctx: Ctx, tender_id: uuid.UUID, data: TenderUpdat
     db.commit()
     db.refresh(t)
     return t
+
+
+def delete_tender(db: Session, ctx: Ctx, storage, tender_id: uuid.UUID) -> None:
+    """Soft delete. The tender vanishes from every list and endpoint, and its uploaded files and extracted text are
+    removed (confidential data should not linger). Refused while the server is still working on it, so a background job
+    cannot write into a deleted tender."""
+    from app.services import document_service  # local import: document_service imports this module
+
+    tender = get_tender(db, ctx, tender_id)
+    if db.scalar(select(AnalysisJob.id).where(
+            AnalysisJob.tender_id == tender.id, AnalysisJob.status.in_(("queued", "running")))):
+        raise Conflict("An analysis is still running for this tender. Try again when it has finished.")
+    docs = db.scalars(select(TenderDocument).where(
+        TenderDocument.tender_id == tender.id, TenderDocument.deleted_at.is_(None))).all()
+    if docs and db.scalar(select(DocumentVersion.id).where(
+            DocumentVersion.document_id.in_([d.id for d in docs]),
+            DocumentVersion.processing_status.in_(("uploaded", "extracting")))):
+        raise Conflict("Documents are still being read. Try again in a moment.")
+
+    for doc in docs:
+        document_service.delete_document(db, ctx, storage, doc.id)
+    tender = get_tender(db, ctx, tender_id)
+    tender.deleted_at = date.today()
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="tender.deleted", entity_type="tender",
+                 entity_id=tender.id, tender_id=tender.id, details={"title": tender.title})
+    db.commit()

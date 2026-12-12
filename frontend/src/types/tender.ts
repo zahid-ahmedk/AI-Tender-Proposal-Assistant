@@ -48,6 +48,8 @@ export interface DocumentSection {
 
 export interface RequirementItem {
   id: string;
+  /** Backend status exactly as the server holds it (API mode only). The four screen statuses are a simplification of it. */
+  serverStatus?: string;
   tenderId: string;
   clauseRef: string;
   sectionId: string;

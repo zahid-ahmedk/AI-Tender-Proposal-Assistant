@@ -67,6 +67,33 @@ test('scope summary says nothing rather than guessing when the text is silent', 
   assert.ok(buildScopeSummary(empty).every((f) => f.value === null));
 });
 
+test('scope summary ignores contents-page lines and tender-submission wording', () => {
+  const clause = (id: string, text: string) => ({ id, clauseRef: id, pageNumber: 2, paragraphText: text });
+  const noisy = {
+    ...tender,
+    sections: [
+      {
+        id: 's',
+        code: '',
+        title: 'General',
+        pageRange: '',
+        clauses: [
+          clause('toc', '21 | Scope of Works ......................................................'),
+          clause('toc2', 'Scope of Works ............ 14'),
+          clause('sub', 'Your offer shall be delivered to our offices located at the following address, in 1 envelope.'),
+          clause('ack', 'You are requested to submit the Acknowledgement Form within 2 days of the date of the Invitation.'),
+          clause('real', 'The scope of works comprises the construction of a monorail depot.'),
+        ],
+      },
+    ],
+  };
+  const facts = Object.fromEntries(buildScopeSummary(noisy).map((f) => [f.key, f]));
+  assert.match(facts.works.value ?? '', /construction of a monorail depot/);
+  assert.equal(facts.works.clauseRef, 'real');
+  assert.equal(facts.location.value, null);
+  assert.equal(facts.duration.value, null);
+});
+
 test('mandatory flag follows the wording of the sentence that mentions the document', () => {
   const items = buildChecklist('t', tender.sections);
   const bond = items.find((i) => i.catalogId?.includes('bond') || /bid/i.test(i.name));

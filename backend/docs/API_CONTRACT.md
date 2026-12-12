@@ -51,6 +51,7 @@ In upload results the same codes appear per file. Extraction failures are not HT
 | POST | `/tenders/{id}/documents` | `multipart/form-data`, field `files` (one or many). PDF, DOCX, XLSX only. Always `200` with a per-file outcome |
 | GET | `/tenders/{id}/documents` | `{ items: Document[], total }` |
 | DELETE | `/documents/{id}` | `204`. Soft delete; the stored file and extracted text are removed. Requirements that cited it keep their source text and get `sourceRemoved: true` |
+| DELETE | `/tenders/{id}` | `204`. Soft delete: the tender disappears from every list and endpoint; its uploaded files and extracted text are removed. `409` while an analysis or file reading is still running (try again when it finishes) |
 | GET | `/tenders/{id}/documents/{docId}/blocks` | Extracted text with its position. `?pageNumber=&limit=200&offset=0`. Use it to check what was read from a file |
 
 Upload response:
@@ -149,7 +150,7 @@ Each `submissionRequirements` item is `{ name, group, mandatory, source }` where
 - **Clarification** `{ id, ref, question, category, priority: "Low|Medium|High", status: "draft|submitted|answered|closed", kind: "ambiguity|conflict|missing_info|other", ownerId, clauseRef, pageNumber, requirementId, createdAt, submittedAt, answeredAt, response, createdByAi }`
 - **Milestone** `{ id, kind, label, date, done, source: "detected|manual", clauseRef, pageNumber }`. The submission deadline is returned separately as `submission`.
 
-**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, `DELETE /tenders/{id}`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
+**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
 
 ## 3. Status mapping
 

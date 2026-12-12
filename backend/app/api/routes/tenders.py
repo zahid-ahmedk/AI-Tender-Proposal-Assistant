@@ -1,9 +1,9 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import Ctx, get_ctx, get_storage
 from app.db.session import get_db
 from app.schemas.tender import Stage, TenderCreate, TenderList, TenderOut, TenderUpdate
 from app.services import tender_service as svc
@@ -38,3 +38,10 @@ def get_tender(tender_id: uuid.UUID, ctx: Ctx = Depends(get_ctx), db: Session = 
 def patch_tender(tender_id: uuid.UUID, body: TenderUpdate, ctx: Ctx = Depends(get_ctx),
                  db: Session = Depends(get_db)):
     return svc.to_out(db, svc.update_tender(db, ctx, tender_id, body))
+
+
+@router.delete("/{tender_id}", status_code=204)
+def delete_tender(tender_id: uuid.UUID, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db),
+                  storage=Depends(get_storage)):
+    svc.delete_tender(db, ctx, storage, tender_id)
+    return Response(status_code=204)

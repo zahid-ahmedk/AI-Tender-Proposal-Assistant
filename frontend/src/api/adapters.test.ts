@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buildSections,
+  statusChangeNeedsComment,
   isUuid,
   toApiStatus,
   toRequirementItem,
@@ -82,4 +83,42 @@ test('sections group blocks by section and link the clause the quote came from',
   assert.equal(s4.pageRange, 'p. 7');
   assert.equal(s4.clauses.find((c) => c.id === 'b1')?.requirementId, 'r1');
   assert.equal(sections.find((s) => s.id === 'general')!.title, 'General');
+});
+
+test('sub-clause sections collapse into their top-level section', async () => {
+  const { topLevelSection } = await import('./adapters');
+  assert.equal(topLevelSection('24.5'), '24');
+  assert.equal(topLevelSection('4'), '4');
+  assert.equal(topLevelSection('Appendix F3'), 'Appendix F');
+  assert.equal(topLevelSection('APPENDIX B1'), 'Appendix B');
+  assert.equal(topLevelSection('Schedule C'), 'Schedule C');
+  assert.equal(topLevelSection(null), 'general');
+  const sections = buildSections(
+    [
+      block({ id: 'h4', blockType: 'heading', sectionRef: '4', text: '4 Tender', meta: {} }),
+      block({ id: 'h41', blockType: 'heading', sectionRef: '4.1', text: '4.1 Tender submission', meta: {} }),
+      block({ id: 'p41', sectionRef: '4.1', text: 'Some text', meta: {} }),
+      block({ id: 'p412', sectionRef: '4.12', text: 'More text', meta: {} }),
+    ],
+    []
+  );
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].id, '4');
+  assert.equal(sections[0].title, '4 Tender');
+  assert.equal(sections[0].clauses.length, 4);
+  assert.equal(toRequirementItem(req({ sectionRef: '4.12' })).sectionId, '4');
+});
+
+test('a comment is needed only to clear a flagged requirement', () => {
+  const flagged = toRequirementItem(req({ status: 'needs_human_review' }));
+  const failed = toRequirementItem(req({ status: 'non_compliant' }));
+  const fresh = toRequirementItem(req({ status: 'not_assessed' }));
+  const partial = toRequirementItem(req({ status: 'partially_compliant' }));
+  assert.equal(flagged.serverStatus, 'needs_human_review');
+  assert.equal(statusChangeNeedsComment(flagged, { status: 'compliant' }), true);
+  assert.equal(statusChangeNeedsComment(failed, { status: 'compliant' }), true);
+  assert.equal(statusChangeNeedsComment(fresh, { status: 'compliant' }), false);
+  assert.equal(statusChangeNeedsComment(partial, { status: 'compliant' }), false);
+  assert.equal(statusChangeNeedsComment(flagged, { status: 'high_risk' }), false);
+  assert.equal(statusChangeNeedsComment(flagged, { draftResponse: 'x' }), false);
 });

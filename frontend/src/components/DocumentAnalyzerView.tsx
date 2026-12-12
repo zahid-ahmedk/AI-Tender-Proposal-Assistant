@@ -296,7 +296,8 @@ export function DocumentAnalyzerView({
             </div>
 
             {/* Section Jump Strip */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Capped height: a long tender can have dozens of sections and must not push the document text out of view. */}
+            <div className="flex items-center gap-1.5 flex-wrap max-h-[76px] overflow-y-auto pr-1">
               {activeTender.sections.map((sec) => {
                 const isSecActive = activeSectionId === sec.id;
                 const shortLabel = sec.title.split(/[&,—-]/)[0].trim().split(/\s+/).slice(0, 2).join(' ');

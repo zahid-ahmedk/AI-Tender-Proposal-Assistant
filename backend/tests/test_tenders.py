@@ -98,3 +98,47 @@ def test_patch_ref_number_conflict(client):
     other = client.post("/api/tenders", json={**VALID, "refNumber": "OTHER"}, headers=ORG_A).json()["id"]
     r = client.patch(f"/api/tenders/{other}", json={"refNumber": "RFP-2026-014"}, headers=ORG_A)
     assert r.status_code == 409
+
+
+def test_delete_tender_hides_it_and_wipes_its_files(client, tmp_path):
+    from sqlalchemy import select
+    from app.models import ActivityLog, Tender
+    from tests.samples import generate_samples as gen
+    from tests.test_documents import read, upload
+
+    tid = client.post("/api/tenders", json=VALID, headers=ORG_A).json()["id"]
+    upload(client, tid, [("RFP.pdf", read(gen.make_rfp_pdf(tmp_path / "a.pdf")))])
+    assert [p for p in client.storage.root.rglob("*") if p.is_file()]
+
+    assert client.delete(f"/api/tenders/{tid}", headers=ORG_B).status_code == 404  # other organisation
+    assert client.delete(f"/api/tenders/{tid}", headers=ORG_A).status_code == 204
+
+    assert client.get(f"/api/tenders/{tid}", headers=ORG_A).status_code == 404
+    assert client.get(f"/api/tenders/{tid}/documents", headers=ORG_A).status_code == 404
+    assert client.get("/api/tenders", headers=ORG_A).json()["total"] == 0
+    assert [p for p in client.storage.root.rglob("*") if p.is_file()] == []
+    assert client.delete(f"/api/tenders/{tid}", headers=ORG_A).status_code == 404
+    with client.session_factory() as db:
+        assert db.scalar(select(Tender)).deleted_at is not None
+        assert "tender.deleted" in [a.action for a in db.scalars(select(ActivityLog))]
+
+
+def test_deleted_tender_frees_its_reference_number(client):
+    tid = client.post("/api/tenders", json=VALID, headers=ORG_A).json()["id"]
+    assert client.post("/api/tenders", json=VALID, headers=ORG_A).status_code == 409  # same ref while it exists
+    client.delete(f"/api/tenders/{tid}", headers=ORG_A)
+    assert client.post("/api/tenders", json=VALID, headers=ORG_A).status_code == 201
+
+
+def test_cannot_delete_tender_while_analysis_runs(client):
+    from app.models import AnalysisJob, Tender
+    from sqlalchemy import select
+
+    tid = client.post("/api/tenders", json=VALID, headers=ORG_A).json()["id"]
+    with client.session_factory() as db:
+        t = db.scalar(select(Tender))
+        db.add(AnalysisJob(organization_id=t.organization_id, tender_id=t.id, status="running", stage="requirements", progress=40))
+        db.commit()
+    r = client.delete(f"/api/tenders/{tid}", headers=ORG_A)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
+    assert client.get(f"/api/tenders/{tid}", headers=ORG_A).status_code == 200

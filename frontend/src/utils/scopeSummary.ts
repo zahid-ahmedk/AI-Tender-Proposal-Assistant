@@ -45,10 +45,22 @@ function allClauses(tender: TenderRecord): DocumentClause[] {
   return tender.sections.flatMap((s) => s.clauses);
 }
 
-function findHits(tender: TenderRecord, pattern: RegExp, limit = 1): Hit[] {
+/** A table-of-contents entry: dotted leaders ("Scope of Works .....") or "21 | Scope of Works". */
+const CONTENTS_LINE = /\.{4,}|\u2026{2,}|(?:\s\.){4,}|^\d+\s*\|\s/;
+
+/**
+ * How to submit the tender (envelopes, the invitation letter, the acknowledgement form). It often contains words like
+ * "located at" or "within 2 days", but it says nothing about the works themselves.
+ */
+const SUBMISSION_WORDING =
+  /\b(submit(?:ted)?|submission|envelopes?|acknowledg(?:e|ement)|invitation|letter of inv\w*|tenderers?|bidders?|deliver(?:ed)? to)\b/i;
+
+function findHits(tender: TenderRecord, pattern: RegExp, limit = 1, exclude?: RegExp): Hit[] {
   const hits: Hit[] = [];
   for (const clause of allClauses(tender)) {
     for (const sentence of splitSentences(clause.paragraphText)) {
+      if (CONTENTS_LINE.test(sentence)) continue;
+      if (exclude?.test(sentence)) continue;
       const match = new RegExp(pattern.source, pattern.flags.replace('g', '')).exec(sentence);
       if (match) {
         hits.push({ sentence, clause, match });
@@ -86,17 +98,23 @@ const QUANTITY =
 export function buildScopeSummary(tender: TenderRecord): ScopeFact[] {
   const works = findHits(
     tender,
-    /\b(scope of (?:the )?works?|the works (?:comprise|include|consist)|works (?:include|comprise|consist)|construction of|rehabilitation of|upgrad(?:e|ing) of|reconstruction of|extension of|design and construction of|refurbishment of)\b/i
+    /\b(scope of (?:the )?works?|the works (?:comprise|include|consist)|works (?:include|comprise|consist)|construction of|rehabilitation of|upgrad(?:e|ing) of|reconstruction of|extension of|design and construction of|refurbishment of)\b/i,
+    1,
+    SUBMISSION_WORDING
   )[0];
 
   const location = findHits(
     tender,
-    /\b(site (?:is )?located|located (?:at|in|on)|situated (?:at|in|on)|site location|location of (?:the )?(?:site|works))\b/i
+    /\b(site (?:is )?located|located (?:at|in|on)|situated (?:at|in|on)|site location|location of (?:the )?(?:site|works))\b/i,
+    1,
+    SUBMISSION_WORDING
   )[0];
 
   const duration = findHits(
     tender,
-    /\b(?:time for completion|completion (?:period|date)|contract (?:period|duration)|duration of (?:the )?(?:contract|works)|complete (?:the )?works within|within\s+\d+\s*(?:calendar\s+)?(?:days|weeks|months|years))\b[^.;]*?|\b\d+\s*(?:calendar\s+)?(?:days|weeks|months|years)\b[^.;]*\b(?:completion|complete|duration)\b/i
+    /\b(?:time for completion|completion (?:period|date)|contract (?:period|duration)|duration of (?:the )?(?:contract|works)|complete (?:the )?works within|within\s+\d+\s*(?:calendar\s+)?(?:days|weeks|months|years))\b[^.;]*?|\b\d+\s*(?:calendar\s+)?(?:days|weeks|months|years)\b[^.;]*\b(?:completion|complete|duration)\b/i,
+    1,
+    SUBMISSION_WORDING
   )[0];
 
   const formHits = findHits(tender, CONTRACT_FORMS, 6);

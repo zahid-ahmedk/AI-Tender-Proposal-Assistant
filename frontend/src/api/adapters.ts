@@ -91,11 +91,12 @@ export function toRequirementItem(r: ApiRequirement, analysisRunning = false): R
     id: r.id,
     tenderId: r.tenderId,
     clauseRef: r.clauseRef ?? r.reqCode,
-    sectionId: r.sectionRef ?? NO_SECTION,
+    sectionId: topLevelSection(r.sectionRef),
     pageNumber: r.pageNumber,
     title: r.title,
     summary: r.summary,
     category: asCategory(r.category),
+    serverStatus: r.status,
     status: toUiStatus(r.status, analysisRunning),
     riskSeverity: asSeverity(r.riskSeverity),
     riskNote: r.riskNote,
@@ -106,6 +107,14 @@ export function toRequirementItem(r: ApiRequirement, analysisRunning = false): R
     statusSetByHuman: r.statusSetByHuman,
     sourceQuote: r.sourceQuote || r.source.sourceText,
   };
+}
+
+/**
+ * The server only accepts "compliant" for a flagged requirement (needs human review, or non-compliant) together with a
+ * comment. Everything else can be changed without one.
+ */
+export function statusChangeNeedsComment(item: Pick<RequirementItem, 'serverStatus'>, patch: Partial<RequirementItem>): boolean {
+  return patch.status === 'compliant' && (item.serverStatus === 'non_compliant' || item.serverStatus === 'needs_human_review');
 }
 
 /** Convert a screen-side patch to a backend body. Fields the backend cannot take are dropped (reported in `skipped`). */
@@ -133,6 +142,21 @@ export function toRequirementUpdate(
 
 export const NO_SECTION = 'general';
 
+/**
+ * The backend names a block's section after the latest heading, so a long tender has hundreds of them
+ * ("4", "4.1", "4.12" ...). The analyzer's section strip works with top-level parts only:
+ * "24.5" -> "24", "Appendix F3" -> "Appendix F", "Schedule C" -> "Schedule C".
+ */
+export function topLevelSection(ref: string | null | undefined): string {
+  const value = (ref ?? '').trim();
+  if (!value) return NO_SECTION;
+  const lettered = /^(appendix|schedule|annex|annexure)\s+([A-Za-z])/i.exec(value);
+  if (lettered) return `${lettered[1][0].toUpperCase()}${lettered[1].slice(1).toLowerCase()} ${lettered[2].toUpperCase()}`;
+  const numbered = /^(\d+)(?:[.\s)]|$)/.exec(value);
+  if (numbered) return numbered[1];
+  return value.length > 40 ? value.slice(0, 40) : value;
+}
+
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -159,14 +183,15 @@ export function buildSections(
   const pagesOf = new Map<string, Set<number>>();
 
   for (const b of blocks) {
-    const code = b.sectionRef ?? NO_SECTION;
+    const code = topLevelSection(b.sectionRef);
     let section = sections.get(code);
     if (!section) {
       section = { id: code, code: code === NO_SECTION ? '' : code, title: code === NO_SECTION ? 'General' : `Section ${code}`, pageRange: '', clauses: [] };
       sections.set(code, section);
       pagesOf.set(code, new Set());
     }
-    if (b.blockType === 'heading' && section.title.startsWith('Section ')) {
+    // Only the section's own heading names it, not the sub-headings inside it.
+    if (b.blockType === 'heading' && b.sectionRef === code && section.title.startsWith('Section ')) {
       section.title = b.text.length > 90 ? `${b.text.slice(0, 87)}…` : b.text;
     }
     if (b.pageNumber !== null) pagesOf.get(code)!.add(b.pageNumber);

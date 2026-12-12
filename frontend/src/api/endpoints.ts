@@ -21,6 +21,8 @@ export const tendersApi = {
   list: () => request<ApiList<ApiTender>>('/tenders', { query: { limit: 200 } }),
   get: (id: string) => request<ApiTender>(`/tenders/${id}`),
   create: (body: ApiTenderCreate) => request<ApiTender>('/tenders', { method: 'POST', body }),
+  /** Soft delete on the server; its files and extracted text are wiped. 409 while an analysis or file read is running. */
+  remove: (id: string) => request<void>(`/tenders/${id}`, { method: 'DELETE' }),
   update: (id: string, body: Partial<ApiTenderCreate> & { stage?: string; leadOwnerId?: string | null }) =>
     request<ApiTender>(`/tenders/${id}`, { method: 'PATCH', body }),
 };

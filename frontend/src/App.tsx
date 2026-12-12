@@ -29,11 +29,12 @@ import { Button } from './components/ui/Button';
 import { EmptyState } from './components/ui/EmptyState';
 import { ToastViewport, type ToastItem, type ToastTone } from './components/Toast';
 import { ConfirmDeleteTenderModal } from './components/ConfirmDeleteTenderModal';
+import { StatusCommentModal } from './components/StatusCommentModal';
 import { removeTenderById } from './utils/tenderActions';
 import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
 import { API_ENABLED, describeApiError } from './api/client';
 import { requirementsApi, tendersApi } from './api/endpoints';
-import { isUuid, toRequirementItem, toRequirementUpdate } from './api/adapters';
+import { isUuid, statusChangeNeedsComment, toRequirementItem, toRequirementUpdate } from './api/adapters';
 import {
   loadAllTenders,
   loadTenderRecord,
@@ -133,6 +134,11 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  /** A "mark compliant" change waiting for the reviewer's comment (API mode). */
+  const [pendingComment, setPendingComment] = useState<{
+    pairs: Array<{ tenderId: string; reqId: string }>;
+    patch: Partial<RequirementItem>;
+  } | null>(null);
   const [tenderPendingDeletion, setTenderPendingDeletion] = useState<TenderRecord | null>(null);
   const [storageFull, setStorageFull] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -223,8 +229,16 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const handleUpdateRequirement = (
     tenderId: string,
     reqId: string,
-    patch: Partial<RequirementItem>
+    patch: Partial<RequirementItem>,
+    comment?: string
   ) => {
+    if (API_ENABLED && comment === undefined) {
+      const current = tenders.find((t) => t.id === tenderId)?.requirements.find((r) => r.id === reqId);
+      if (current && statusChangeNeedsComment(current, patch)) {
+        setPendingComment({ pairs: [{ tenderId, reqId }], patch });
+        return;
+      }
+    }
     setTenders((prev) =>
       prev.map((tender) => {
         if (tender.id !== tenderId) return tender;
@@ -239,7 +253,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       })
     );
     if (API_ENABLED) {
-      void syncRequirement(tenderId, reqId, patch).then((message) => {
+      void syncRequirement(tenderId, reqId, patch, comment).then((message) => {
         if (message) pushToast(message, 'error');
       });
     }
@@ -249,9 +263,10 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const syncRequirement = async (
     tenderId: string,
     reqId: string,
-    patch: Partial<RequirementItem>
+    patch: Partial<RequirementItem>,
+    comment?: string
   ): Promise<string | null> => {
-    const { body, skipped } = toRequirementUpdate(patch);
+    const { body, skipped } = toRequirementUpdate(patch, comment);
     if (skipped.includes('ownerId')) warnSessionOnly('Assigning an owner');
     if (Object.keys(body).length === 0) return null;
     try {
@@ -272,8 +287,19 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   const handleBulkUpdateRequirements = (
     pairs: Array<{ tenderId: string; reqId: string }>,
-    patch: Partial<RequirementItem>
+    patch: Partial<RequirementItem>,
+    comment?: string
   ) => {
+    if (API_ENABLED && comment === undefined) {
+      const needs = pairs.some((p) => {
+        const current = tenders.find((t) => t.id === p.tenderId)?.requirements.find((r) => r.id === p.reqId);
+        return current ? statusChangeNeedsComment(current, patch) : false;
+      });
+      if (needs) {
+        setPendingComment({ pairs, patch });
+        return;
+      }
+    }
     const keySet = new Set(pairs.map((p) => `${p.tenderId}::${p.reqId}`));
     if (API_ENABLED) {
       pairs.forEach((p) => {
@@ -285,7 +311,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           )
         );
       });
-      void Promise.all(pairs.map((p) => syncRequirement(p.tenderId, p.reqId, patch))).then((results) => {
+      void Promise.all(pairs.map((p) => syncRequirement(p.tenderId, p.reqId, patch, comment))).then((results) => {
         const failures = results.filter((m): m is string => m !== null);
         if (failures.length > 0) {
           pushToast(`${failures.length} of ${pairs.length} changes were not saved: ${failures[0]}`, 'error');
@@ -345,16 +371,31 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   };
 
   const handleRequestDeleteTender = (tenderId: string) => {
-    if (API_ENABLED) {
-      pushToast('Deleting a tender is not available on the server yet.', 'info');
-      return;
-    }
     setTenderPendingDeletion(tenders.find((t) => t.id === tenderId) ?? null);
   };
 
   const handleConfirmDeleteTender = () => {
     if (!tenderPendingDeletion) return;
     const deletedTitle = tenderPendingDeletion.title;
+    if (API_ENABLED) {
+      // Only remove it from the screen once the server has actually deleted it.
+      const id = tenderPendingDeletion.id;
+      setTenderPendingDeletion(null);
+      tendersApi
+        .remove(id)
+        .then(() => {
+          const removed = removeTenderById(tenders, id, activeTenderId);
+          setTenders(removed.tenders);
+          setActiveTenderId(removed.activeTenderId);
+          setSelectedRequirementId(null);
+          pushToast(`Deleted "${deletedTitle}"`, 'info');
+        })
+        .catch((error) => {
+          pushToast(describeApiError(error), 'error');
+          void refreshTenders(); // a tender already gone on the server (404) must leave the list too
+        });
+      return;
+    }
     const result = removeTenderById(tenders, tenderPendingDeletion.id, activeTenderId);
     setTenders(result.tenders);
     setActiveTenderId(result.activeTenderId);
@@ -705,6 +746,17 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           </div>
         </main>
       </div>
+
+      <StatusCommentModal
+        count={pendingComment ? pendingComment.pairs.length : null}
+        onCancel={() => setPendingComment(null)}
+        onConfirm={(comment) => {
+          if (!pendingComment) return;
+          const { pairs, patch } = pendingComment;
+          setPendingComment(null);
+          handleBulkUpdateRequirements(pairs, patch, comment);
+        }}
+      />
 
       <ConfirmDeleteTenderModal
         tender={tenderPendingDeletion}
