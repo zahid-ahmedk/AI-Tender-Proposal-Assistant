@@ -1,4 +1,5 @@
 import uuid
+import datetime as dt
 from datetime import date, datetime
 
 from pydantic import Field
@@ -139,3 +140,32 @@ class ChecklistItemCreate(CamelModel):
 class ReferencedDocumentUpdate(CamelModel):
     """A reviewer confirms a flagged reference has been dealt with (or reopens it)."""
     resolved: bool | None = None
+
+
+class ClarificationUpdate(CamelModel):
+    """Human edits to a clarification. Only fields present in the request change."""
+    question: str | None = Field(default=None, min_length=1, max_length=2000)
+    category: str | None = None
+    priority: str | None = None
+    status: str | None = None
+    owner_id: uuid.UUID | None = None
+    response: str | None = Field(default=None, max_length=8000)
+
+
+class DeadlineCreate(CamelModel):
+    """A milestone the team adds by hand. The submission deadline is edited on the tender itself."""
+    kind: str = "custom"
+    label: str = Field(min_length=1, max_length=300)
+    date: dt.date
+
+
+class DeadlineUpdate(CamelModel):
+    label: str | None = Field(default=None, min_length=1, max_length=300)
+    date: dt.date | None = None
+    done: bool | None = None
+
+
+class SignOffCreate(CamelModel):
+    """Final release of the bid. open_items is what the screen counted as still open at that moment."""
+    note: str = Field(default="", max_length=4000)
+    open_items: int = Field(default=0, ge=0, le=100000)

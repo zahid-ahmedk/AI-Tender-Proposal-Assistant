@@ -20,13 +20,14 @@ async function readAll<T>(fetchPage: (offset: number) => Promise<ApiList<T>>): P
 
 /** Everything the screens need for one tender, assembled from the separate endpoints. */
 export async function loadTenderRecord(tenderId: string): Promise<TenderRecord> {
-  const [tender, documents, requirements, checklist, clarifications, deadlines] = await Promise.all([
+  const [tender, documents, requirements, checklist, clarifications, deadlines, reviews] = await Promise.all([
     tendersApi.get(tenderId),
     documentsApi.list(tenderId).then((r) => r.items), // the backend caps a tender at 20 documents
     readAll((offset) => requirementsApi.list(tenderId, offset, PAGE)),
     workflowApi.checklist(tenderId),
     workflowApi.clarifications(tenderId),
     workflowApi.deadlines(tenderId),
+    workflowApi.reviews(tenderId),
   ]);
 
   const readable = documents.filter((d) => d.processingStatus === 'extracted');
@@ -45,6 +46,7 @@ export async function loadTenderRecord(tenderId: string): Promise<TenderRecord> 
     referencedDocuments: checklist.referencedDocuments,
     clarifications: clarifications.items,
     deadlines,
+    reviews: reviews.items,
   });
 }
 

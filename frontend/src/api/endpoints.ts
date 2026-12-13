@@ -7,7 +7,12 @@ import type {
   ApiChecklistItemUpdate,
   ApiClarification,
   ApiClarificationCreate,
+  ApiClarificationUpdate,
   ApiDeadlines,
+  ApiMilestone,
+  ApiMilestoneCreate,
+  ApiMilestoneUpdate,
+  ApiReview,
   ApiDocument,
   ApiList,
   ApiReferencedDocument,
@@ -75,4 +80,25 @@ export const workflowApi = {
   createClarification: (tenderId: string, body: ApiClarificationCreate) =>
     request<ApiClarification>(`/tenders/${tenderId}/clarifications`, { method: 'POST', body }),
   deadlines: (tenderId: string) => request<ApiDeadlines>(`/tenders/${tenderId}/deadlines`),
+  reviews: (tenderId: string) => request<ApiList<ApiReview>>(`/tenders/${tenderId}/reviews`),
+};
+
+export const clarificationsApi = {
+  update: (id: string, body: ApiClarificationUpdate) =>
+    request<ApiClarification>(`/clarifications/${id}`, { method: 'PATCH', body }),
+  /** Only drafts can be deleted (409 otherwise): a question already sent to the client is closed instead. */
+  remove: (id: string) => request<void>(`/clarifications/${id}`, { method: 'DELETE' }),
+};
+
+export const deadlinesApi = {
+  create: (tenderId: string, body: ApiMilestoneCreate) =>
+    request<ApiMilestone>(`/tenders/${tenderId}/deadlines`, { method: 'POST', body }),
+  update: (id: string, body: ApiMilestoneUpdate) => request<ApiMilestone>(`/deadlines/${id}`, { method: 'PATCH', body }),
+  remove: (id: string) => request<void>(`/deadlines/${id}`, { method: 'DELETE' }),
+};
+
+export const signOffApi = {
+  create: (tenderId: string, body: { note: string; openItems: number }) =>
+    request<ApiReview>(`/tenders/${tenderId}/reviews/sign-off`, { method: 'POST', body }),
+  revoke: (tenderId: string) => request<void>(`/tenders/${tenderId}/reviews/sign-off`, { method: 'DELETE' }),
 };

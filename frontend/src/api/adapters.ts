@@ -18,6 +18,7 @@ import type {
   RequirementCategory,
   RequirementItem,
   RiskSeverity,
+  SignOff,
   SourceFileInfo,
   TenderRecord,
 } from '../types/tender';
@@ -27,6 +28,7 @@ import type {
   ApiClarification,
   ApiComplianceStatus,
   ApiDeadlines,
+  ApiReview,
   ApiDocument,
   ApiReferencedDocument,
   ApiRequirement,
@@ -298,6 +300,25 @@ export function toMilestones(d: ApiDeadlines): Milestone[] {
   }));
 }
 
+/**
+ * Until login exists the server records sign-offs against the stub user (often no user at all), and the only
+ * person on the team list is the workspace admin. Step 3 (login and users) replaces this with the real reviewer.
+ */
+export const STUB_REVIEWER_ID = 'tm-owner';
+
+/** The current sign-off, if any. Only a completed sign_off record counts. */
+export function toSignOff(reviews: ApiReview[]): SignOff | undefined {
+  const done = reviews.filter((r) => r.kind === 'sign_off' && r.status === 'done');
+  if (done.length === 0) return undefined;
+  const latest = done.reduce((a, b) => (b.createdAt > a.createdAt ? b : a));
+  return {
+    reviewerId: latest.assigneeId ?? STUB_REVIEWER_ID,
+    signedAt: latest.createdAt.slice(0, 10),
+    note: latest.note,
+    openItems: latest.openItems ?? 0,
+  };
+}
+
 // ---------- tender ----------
 
 export function toSourceFileInfo(d: ApiDocument): SourceFileInfo {
@@ -313,6 +334,7 @@ export interface TenderParts {
   referencedDocuments: ApiReferencedDocument[];
   clarifications: ApiClarification[];
   deadlines: ApiDeadlines;
+  reviews?: ApiReview[];
 }
 
 export function toTenderRecord(p: TenderParts): TenderRecord {
@@ -340,5 +362,6 @@ export function toTenderRecord(p: TenderParts): TenderRecord {
     referencedDocuments: p.referencedDocuments.map(toReferencedDocument),
     clarifications: p.clarifications.map(toClarification),
     milestones: toMilestones(p.deadlines),
+    ...(p.reviews && toSignOff(p.reviews) ? { signOff: toSignOff(p.reviews) } : {}),
   };
 }

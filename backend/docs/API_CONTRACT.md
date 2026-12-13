@@ -110,7 +110,7 @@ Each `submissionRequirements` item is `{ name, group, mandatory, source }` where
 **Trust rules the backend enforces**
 - The AI never sets compliance. Every requirement starts `not_assessed`, or `needs_human_review` when the obligation is unclear, the risk is high, or the source matched only approximately.
 - Page, section and clause come from the stored document block, never from the model. A quote that cannot be found in the text is dropped and counted in `stats.droppedUnverified`.
-- A rerun replaces untouched AI output only. Requirements with a human decision, owner, draft response or approval, and checklist items, clarifications and deadlines a person has touched, are kept. Clarification and requirement numbers are never reused.
+- A rerun replaces untouched AI output only. Requirements with a human decision, owner, draft response or approval, and checklist items, clarifications and deadlines a person has touched, are kept. Requirement numbers are never reused. A clarification number is only freed when its unsent draft is deleted.
 - Tender fields (`refNumber`, `deadlineDate`, `submissionMethod`, `contactDetails`, `executiveSummary`) are filled only when empty. `stage` moves from `extracting` to `in_review` (or `high_risk` when any requirement is high risk).
 - **Privacy gate:** with an external provider (`LLM_PROVIDER=openai`) the call is refused with `403 external_llm_not_allowed` unless the organisation has `llm_external_allowed = true` (off by default). The default provider `fake` is local, and nothing leaves the machine.
 
@@ -161,7 +161,21 @@ Each `submissionRequirements` item is `{ name, group, mandatory, source }` where
 
 A rerun of the analysis keeps every item touched by these calls.
 
-**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
+**Clarification, deadline and sign-off edits** (built):
+
+| Method | Path | Notes |
+|---|---|---|
+| PATCH | `/clarifications/{id}` | Body `{ question?, category?, priority?, status?, ownerId?, response? }`. Moving to `submitted` stamps `submittedAt` the first time; `answered` stamps `answeredAt`; going back to `draft` clears both dates |
+| DELETE | `/clarifications/{id}` | `204`. Drafts only; a question already sent to the client returns `409` (close it instead) |
+| POST | `/tenders/{id}/deadlines` | Body `{ kind, label, date }` -> `201 Milestone` (`source: "manual"`). `kind` is any milestone kind except `submission`, which is edited on the tender (`PATCH /tenders/{id}` `deadlineDate`) |
+| PATCH | `/deadlines/{id}` | Body `{ label?, date?, done? }`. Changing the label or date of a detected milestone makes it `manual`, so a rerun keeps it |
+| DELETE | `/deadlines/{id}` | `204` |
+| POST | `/tenders/{id}/reviews/sign-off` | Body `{ note, openItems }` -> `201 ReviewAssignment` (`kind: "sign_off"`, `status: "done"`). `note` is required when `openItems > 0`. Signing again replaces the earlier record |
+| DELETE | `/tenders/{id}/reviews/sign-off` | `204`; `404` when there is no sign-off |
+
+`openItems` is the count the screen showed as open at the moment of sign-off; the server stores it as given. Sign-offs are recorded against the acting user (`X-User-Id`, or none under the dev stub). A deleted draft frees its `CL-nnn` number if it was the highest.
+
+**Still to build**: document sections for the analyzer view are derived in the browser from `/documents/{id}/blocks`; users and roles (login) are not built, so owner ids are only accepted when they are real user ids.
 
 ## 3. Status mapping
 

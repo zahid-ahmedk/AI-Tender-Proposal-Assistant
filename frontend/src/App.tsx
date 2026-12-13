@@ -6,6 +6,9 @@ import type {
   AnswerLibraryEntry,
   AppView,
   ChecklistItem,
+  Clarification,
+  Milestone,
+  SignOff,
   ReferencedDocument,
   RequirementItem,
   RiskDetectionRule,
@@ -35,8 +38,9 @@ import { StatusCommentModal } from './components/StatusCommentModal';
 import { removeTenderById } from './utils/tenderActions';
 import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
 import { API_ENABLED, describeApiError } from './api/client';
-import { checklistApi, requirementsApi, tendersApi } from './api/endpoints';
+import { checklistApi, clarificationsApi, deadlinesApi, requirementsApi, signOffApi, tendersApi, workflowApi } from './api/endpoints';
 import { diffChecklist, diffReferences } from './api/checklistDiff';
+import { diffClarifications, diffMilestones } from './api/workflowDiff';
 import { isUuid, statusChangeNeedsComment, toRequirementItem, toRequirementUpdate } from './api/adapters';
 import {
   loadAllTenders,
@@ -374,6 +378,48 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     }
   };
 
+  /** Run the server calls for one edit. Any failure is shown once and the screen is reloaded from the server. */
+  const runSaves = async (tenderId: string, calls: Array<Promise<unknown>>, alwaysReload = false) => {
+    const results = await Promise.allSettled(calls);
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) pushToast(describeApiError(failed.reason), 'error');
+    if (failed || alwaysReload) await reloadTender(tenderId);
+  };
+
+  const syncClarifications = (tenderId: string, before: Clarification[], after: Clarification[]) => {
+    const changes = diffClarifications(before, after);
+    if (changes.ownerNotSaved) warnSessionOnly('Assigning an owner');
+    return runSaves(
+      tenderId,
+      [
+        ...changes.updates.map((u) => clarificationsApi.update(u.id, u.body)),
+        ...changes.removedIds.map((id) => clarificationsApi.remove(id)),
+        ...changes.added.map((a) => workflowApi.createClarification(tenderId, a.body)),
+      ],
+      changes.added.length > 0 // new items get their real id and CL-number from the server
+    );
+  };
+
+  const syncMilestones = (tenderId: string, before: Milestone[], after: Milestone[]) => {
+    const changes = diffMilestones(before, after);
+    return runSaves(
+      tenderId,
+      [
+        ...changes.updates.map((u) => deadlinesApi.update(u.id, u.body)),
+        ...changes.removedIds.map((id) => deadlinesApi.remove(id)),
+        ...changes.added.map((a) => deadlinesApi.create(tenderId, a.body)),
+      ],
+      changes.added.length > 0
+    );
+  };
+
+  const syncSignOff = (tenderId: string, signOff: SignOff | undefined) =>
+    runSaves(
+      tenderId,
+      [signOff ? signOffApi.create(tenderId, { note: signOff.note, openItems: signOff.openItems }) : signOffApi.revoke(tenderId)],
+      true // show the server's record (who and when), not the screen's guess
+    );
+
   const handleUpdateTender = (tenderId: string, patch: Partial<TenderRecord>) => {
     setTenders((prev) => prev.map((t) => (t.id === tenderId ? { ...t, ...patch } : t)));
     if (!API_ENABLED) return;
@@ -394,12 +440,12 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       if (current && patch.checklist) void syncChecklist(tenderId, current.checklist ?? [], patch.checklist);
       if (current && patch.referencedDocuments) void syncReferences(tenderId, current.referencedDocuments ?? [], patch.referencedDocuments);
     }
-    const localOnly: Record<string, string> = {
-      clarifications: 'Clarification changes',
-      milestones: 'Deadline changes',
-      signOff: 'Sign-off',
-    };
-    for (const [key, label] of Object.entries(localOnly)) if (key in patch) warnSessionOnly(label);
+    if ('clarifications' in patch || 'milestones' in patch || 'signOff' in patch) {
+      const current = tenders.find((t) => t.id === tenderId);
+      if (current && patch.clarifications) void syncClarifications(tenderId, current.clarifications ?? [], patch.clarifications);
+      if (current && patch.milestones) void syncMilestones(tenderId, current.milestones ?? [], patch.milestones);
+      if (current && 'signOff' in patch) void syncSignOff(tenderId, patch.signOff);
+    }
 
     if (Object.keys(body).length > 0) {
       tendersApi.update(tenderId, body).catch((error) => {

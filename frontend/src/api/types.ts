@@ -188,6 +188,37 @@ export interface ApiClarificationCreate {
   ownerId?: string;
 }
 
+export interface ApiClarificationUpdate {
+  question?: string;
+  category?: string;
+  priority?: string;
+  status?: string;
+  ownerId?: string | null;
+  response?: string;
+}
+
+export interface ApiMilestoneCreate {
+  kind: string;
+  label: string;
+  date: string;
+}
+
+export interface ApiMilestoneUpdate {
+  label?: string;
+  date?: string;
+  done?: boolean;
+}
+
+export interface ApiReview {
+  id: string;
+  kind: 'review' | 'sign_off';
+  assigneeId: string | null;
+  status: string;
+  note: string;
+  openItems: number | null;
+  createdAt: string;
+}
+
 export interface ApiMilestone {
   id: string;
   kind: string;
