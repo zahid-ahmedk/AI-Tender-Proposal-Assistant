@@ -579,7 +579,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   };
 
   return (
-    <div className="h-screen w-full flex bg-[#F8FAFC] text-[#0F172A] overflow-hidden">
+    <div className="relative h-screen w-full flex bg-[#F8FAFC] text-[#0F172A] overflow-hidden">
       <a
         href="#main-content"
         onClick={(event) => {
@@ -649,7 +649,8 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           </div>
         )}
 
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 overflow-y-auto focus:outline-none">
+        {/* relative: keeps absolutely positioned screen-reader labels (sr-only) inside this scroll area instead of stretching the whole page */}
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="relative flex-1 min-w-0 overflow-y-auto focus:outline-none">
           <div key={activeView} className="tiq-view-in p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
             {VIEWS_WITHOUT_OWN_H1.has(activeView) && <h1 className="sr-only">{VIEW_LABELS[activeView]}</h1>}
             <ErrorBoundary variant="view">
