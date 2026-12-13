@@ -121,3 +121,21 @@ class ReviewAssignmentOut(CamelModel):
 class ReviewList(CamelModel):
     items: list[ReviewAssignmentOut]
     total: int
+
+
+class ChecklistItemUpdate(CamelModel):
+    """Human edits to one checklist item. Only fields present in the request change."""
+    status: str | None = None
+    owner_id: uuid.UUID | None = None
+    note: str | None = Field(default=None, max_length=4000)
+
+
+class ChecklistItemCreate(CamelModel):
+    """A document the team adds by hand. It is stored as source 'manual' and never touched by a rerun."""
+    name: str = Field(min_length=1, max_length=300)
+    group: str
+
+
+class ReferencedDocumentUpdate(CamelModel):
+    """A reviewer confirms a flagged reference has been dealt with (or reopens it)."""
+    resolved: bool | None = None

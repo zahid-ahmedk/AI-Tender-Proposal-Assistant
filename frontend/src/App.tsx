@@ -5,6 +5,8 @@ import { VIEW_LABELS } from './components/TopBar';
 import type {
   AnswerLibraryEntry,
   AppView,
+  ChecklistItem,
+  ReferencedDocument,
   RequirementItem,
   RiskDetectionRule,
   TenderRecord,
@@ -33,7 +35,8 @@ import { StatusCommentModal } from './components/StatusCommentModal';
 import { removeTenderById } from './utils/tenderActions';
 import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
 import { API_ENABLED, describeApiError } from './api/client';
-import { requirementsApi, tendersApi } from './api/endpoints';
+import { checklistApi, requirementsApi, tendersApi } from './api/endpoints';
+import { diffChecklist, diffReferences } from './api/checklistDiff';
 import { isUuid, statusChangeNeedsComment, toRequirementItem, toRequirementUpdate } from './api/adapters';
 import {
   loadAllTenders,
@@ -338,6 +341,39 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     );
   };
 
+  /** Save checklist edits (status, owner, note, add, remove) to the server, one call per changed item. */
+  const syncChecklist = async (tenderId: string, before: ChecklistItem[], after: ChecklistItem[]) => {
+    const changes = diffChecklist(before, after);
+    if (changes.ownerNotSaved) warnSessionOnly('Assigning an owner');
+    let failure: string | null = null;
+    const remember = (error: unknown) => {
+      failure = failure ?? describeApiError(error);
+    };
+    await Promise.all([
+      ...changes.updates.map((u) => checklistApi.update(u.id, u.body).catch(remember)),
+      ...changes.removedIds.map((id) => checklistApi.remove(id).catch(remember)),
+      ...changes.added.map((item) =>
+        checklistApi
+          .create(tenderId, { name: item.name, group: item.group })
+          .then(() => undefined)
+          .catch(remember)
+      ),
+    ]);
+    if (failure) pushToast(failure, 'error');
+    // Re-read so locally created items get their real server ids, and refused edits are dropped from the screen.
+    if (failure || changes.added.length > 0) await reloadTender(tenderId);
+  };
+
+  const syncReferences = async (tenderId: string, before: ReferencedDocument[], after: ReferencedDocument[]) => {
+    const toggled = diffReferences(before, after);
+    const results = await Promise.allSettled(toggled.map((t) => checklistApi.updateReference(t.id, { resolved: t.resolved })));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) {
+      pushToast(describeApiError(failed.reason), 'error');
+      await reloadTender(tenderId);
+    }
+  };
+
   const handleUpdateTender = (tenderId: string, patch: Partial<TenderRecord>) => {
     setTenders((prev) => prev.map((t) => (t.id === tenderId ? { ...t, ...patch } : t)));
     if (!API_ENABLED) return;
@@ -353,9 +389,12 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       else if (isUuid(patch.leadOwnerId)) body.leadOwnerId = patch.leadOwnerId;
       else warnSessionOnly('The lead owner');
     }
+    if (patch.checklist || patch.referencedDocuments) {
+      const current = tenders.find((t) => t.id === tenderId);
+      if (current && patch.checklist) void syncChecklist(tenderId, current.checklist ?? [], patch.checklist);
+      if (current && patch.referencedDocuments) void syncReferences(tenderId, current.referencedDocuments ?? [], patch.referencedDocuments);
+    }
     const localOnly: Record<string, string> = {
-      checklist: 'Checklist changes',
-      referencedDocuments: 'Document confirmations',
       clarifications: 'Clarification changes',
       milestones: 'Deadline changes',
       signOff: 'Sign-off',
@@ -681,6 +720,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
+                onRedetect={API_ENABLED ? handleRescanTender : undefined}
               />
             )}
 

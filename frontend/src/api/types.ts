@@ -153,6 +153,12 @@ export interface ApiReferencedDocument {
   reviewStatus: string;
 }
 
+export interface ApiChecklistItemUpdate {
+  status?: string;
+  ownerId?: string | null;
+  note?: string;
+}
+
 export interface ApiClarification {
   id: string;
   ref: string;

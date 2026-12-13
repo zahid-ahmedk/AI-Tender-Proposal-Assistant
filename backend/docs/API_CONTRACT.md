@@ -150,7 +150,18 @@ Each `submissionRequirements` item is `{ name, group, mandatory, source }` where
 - **Clarification** `{ id, ref, question, category, priority: "Low|Medium|High", status: "draft|submitted|answered|closed", kind: "ambiguity|conflict|missing_info|other", ownerId, clauseRef, pageNumber, requirementId, createdAt, submittedAt, answeredAt, response, createdByAi }`
 - **Milestone** `{ id, kind, label, date, done, source: "detected|manual", clauseRef, pageNumber }`. The submission deadline is returned separately as `submission`.
 
-**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /checklist-items/{id}`, `POST /tenders/{id}/checklist`, `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
+**Checklist edits** (built):
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/tenders/{id}/checklist` | Body `{ name (1-300), group }` -> `201 ChecklistItem` (`source: "manual"`, `status: "missing"`) |
+| PATCH | `/checklist-items/{id}` | Body `{ status?, ownerId?, note? (max 4000) }`. `ownerId` must be a user in the organisation; `null` clears it |
+| DELETE | `/checklist-items/{id}` | `204`. Only `manual` items; detected and standard items return `409` (set them to `not_applicable` instead) |
+| PATCH | `/missing-documents/{id}` | Body `{ resolved }`. Records who resolved it and when |
+
+A rerun of the analysis keeps every item touched by these calls.
+
+**Still to build** (not in the initial list, needed by the existing frontend screens): `PATCH /clarifications/{id}` (send, answer), `PATCH /deadlines/{id}`, `POST /tenders/{id}/deadlines`, `POST /tenders/{id}/reviews/sign-off`, and document sections for the analyzer view. Proposed for the next contract revision; they will not be built until confirmed.
 
 ## 3. Status mapping
 

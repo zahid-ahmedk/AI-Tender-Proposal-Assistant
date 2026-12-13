@@ -41,6 +41,8 @@ interface DocumentChecklistViewProps {
   onUpdateTender: (tenderId: string, patch: Partial<TenderRecord>) => void;
   onInspectClause: (tenderId: string, requirementId?: string) => void;
   onOpenUploadModal: () => void;
+  /** API mode: the server re-runs the analysis (keeping people's edits) instead of the browser re-detecting. */
+  onRedetect?: (tenderId: string) => void;
 }
 
 const STATUS_OPTIONS: Array<{ value: ChecklistStatus; label: string; classes: string }> = [
@@ -104,6 +106,7 @@ export function DocumentChecklistView({
   onUpdateTender,
   onInspectClause,
   onOpenUploadModal,
+  onRedetect,
 }: DocumentChecklistViewProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -139,6 +142,10 @@ export function DocumentChecklistView({
     });
 
   const handleDetect = () => {
+    if (onRedetect) {
+      onRedetect(tender.id);
+      return;
+    }
     const detected = buildChecklist(tender.id, tender.sections);
     const patch: Partial<TenderRecord> = { checklist: mergeChecklist(items, detected) };
     if (referenceCheckAvailable) {

@@ -4,6 +4,7 @@ import type {
   ApiAnalysisJob,
   ApiBlock,
   ApiChecklistItem,
+  ApiChecklistItemUpdate,
   ApiClarification,
   ApiClarificationCreate,
   ApiDeadlines,
@@ -54,6 +55,17 @@ export const requirementsApi = {
   list: (tenderId: string, offset = 0, limit = 200) =>
     request<ApiList<ApiRequirement>>(`/tenders/${tenderId}/requirements`, { query: { limit, offset } }),
   update: (id: string, body: ApiRequirementUpdate) => request<ApiRequirement>(`/requirements/${id}`, { method: 'PATCH', body }),
+};
+
+export const checklistApi = {
+  create: (tenderId: string, body: { name: string; group: string }) =>
+    request<ApiChecklistItem>(`/tenders/${tenderId}/checklist`, { method: 'POST', body }),
+  update: (id: string, body: ApiChecklistItemUpdate) =>
+    request<ApiChecklistItem>(`/checklist-items/${id}`, { method: 'PATCH', body }),
+  /** Only items added by hand can be removed (409 otherwise). */
+  remove: (id: string) => request<void>(`/checklist-items/${id}`, { method: 'DELETE' }),
+  updateReference: (id: string, body: { resolved: boolean }) =>
+    request<ApiReferencedDocument>(`/missing-documents/${id}`, { method: 'PATCH', body }),
 };
 
 export const workflowApi = {

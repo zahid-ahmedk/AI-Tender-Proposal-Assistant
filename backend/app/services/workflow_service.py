@@ -1,19 +1,26 @@
 import re
-from datetime import date
+import uuid
+from datetime import date, datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Ctx
-from app.core.errors import AppError
-from app.models import ChecklistItem, Clarification, Deadline, MissingDocument, Requirement, ReviewAssignment, Tender
+from app.core.errors import AppError, Conflict, NotFound
+from app.models import (
+    ChecklistItem, Clarification, Deadline, MissingDocument, Requirement, ReviewAssignment, Tender, User,
+)
+from app.models import enums
 from app.schemas.display import CATEGORY_IN, CATEGORY_OUT, GROUP_OUT, SEVERITY_IN, SEVERITY_OUT, lower_in
+
 from app.schemas.workflow import (
-    ChecklistEvidence, ChecklistItemOut, ChecklistResponse, ClarificationCreate, ClarificationList, ClarificationOut,
-    DeadlineResponse, MilestoneOut, MissingDocumentList, ReferencedDocumentOut, ReviewAssignmentOut, ReviewList,
-    SubmissionDeadline,
+    ChecklistEvidence, ChecklistItemCreate, ChecklistItemOut, ChecklistItemUpdate, ChecklistResponse,
+    ClarificationCreate, ClarificationList, ClarificationOut, DeadlineResponse, MilestoneOut, MissingDocumentList,
+    ReferencedDocumentOut, ReferencedDocumentUpdate, ReviewAssignmentOut, ReviewList, SubmissionDeadline,
 )
 from app.services.activity_service import log_activity
+
+GROUP_IN = {v.lower(): k for k, v in GROUP_OUT.items()}
 
 
 def _scope(model, tender: Tender, ctx: Ctx):
@@ -102,3 +109,96 @@ def list_reviews(db: Session, ctx: Ctx, tender: Tender) -> ReviewList:
         id=r.id, kind=r.kind, requirement_id=r.requirement_id, checklist_item_id=r.checklist_item_id,
         assignee_id=r.assignee_id, status=r.status, due_at=r.due_at, note=r.note, open_items=r.open_items,
         created_at=r.created_at) for r in rows], total=len(rows))
+
+
+# ---------------------------------------------------------------- human edits: checklist and referenced documents
+
+def _checklist_out(c: ChecklistItem) -> ChecklistItemOut:
+    return ChecklistItemOut(
+        id=c.id, catalog_id=c.catalog_id, name=c.name, group=GROUP_OUT[c.group_name], source=c.source,
+        status=c.status, owner_id=c.owner_id, note=c.note, mandatory=c.mandatory,
+        evidence=ChecklistEvidence(clause_ref=c.evidence_clause_ref, page_number=c.evidence_page,
+                                   quote=c.evidence_quote, requirement_id=c.evidence_requirement_id,
+                                   mentions=c.evidence_mentions) if c.evidence_quote else None)
+
+
+def _get_item(db: Session, ctx: Ctx, item_id: uuid.UUID) -> ChecklistItem:
+    c = db.scalar(select(ChecklistItem).where(ChecklistItem.id == item_id, ChecklistItem.organization_id == ctx.org_id))
+    if c is None or db.get(Tender, c.tender_id) is None or db.get(Tender, c.tender_id).deleted_at is not None:
+        raise NotFound("Checklist item")
+    return c
+
+
+def _check_owner(db: Session, ctx: Ctx, owner_id: uuid.UUID | None) -> None:
+    if owner_id is not None and db.scalar(select(User.id).where(
+            User.id == owner_id, User.organization_id == ctx.org_id)) is None:
+        raise AppError("validation_error", "Request validation failed", 422,
+                       [{"field": "ownerId", "message": "no such person in this organisation"}])
+
+
+def update_checklist_item(db: Session, ctx: Ctx, item_id: uuid.UUID, data: ChecklistItemUpdate) -> ChecklistItemOut:
+    c = _get_item(db, ctx, item_id)
+    changes = data.model_dump(exclude_unset=True)
+    if "status" in changes:
+        status = (changes["status"] or "").strip().lower()
+        if status not in enums.CHECKLIST_STATUSES:
+            raise AppError("validation_error", "Request validation failed", 422, [
+                {"field": "status", "message": "must be missing, in_progress, ready or not_applicable"}])
+        c.status = status
+    if "owner_id" in changes:
+        _check_owner(db, ctx, changes["owner_id"])
+        c.owner_id = changes["owner_id"]
+    if "note" in changes:
+        if changes["note"] is None:
+            raise AppError("validation_error", "note cannot be null", 422, [{"field": "note", "message": "cannot be null"}])
+        c.note = changes["note"]
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="checklist.updated", entity_type="checklist_item",
+                 entity_id=c.id, tender_id=c.tender_id, details={"fields": sorted(changes)})
+    db.commit()
+    return _checklist_out(c)
+
+
+def create_checklist_item(db: Session, ctx: Ctx, tender: Tender, data: ChecklistItemCreate) -> ChecklistItemOut:
+    group = GROUP_IN.get(data.group.strip().lower())
+    name = data.name.strip()
+    problems = []
+    if group is None:
+        problems.append({"field": "group", "message": "must be " + ", ".join(GROUP_OUT.values())})
+    if not name:
+        problems.append({"field": "name", "message": "must not be empty"})
+    if problems:
+        raise AppError("validation_error", "Request validation failed", 422, problems)
+    c = ChecklistItem(organization_id=ctx.org_id, tender_id=tender.id, name=name, group_name=group, source="manual",
+                      status="missing", note="")
+    db.add(c)
+    db.flush()
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="checklist.created", entity_type="checklist_item",
+                 entity_id=c.id, tender_id=tender.id)
+    db.commit()
+    return _checklist_out(c)
+
+
+def delete_checklist_item(db: Session, ctx: Ctx, item_id: uuid.UUID) -> None:
+    """Only items a person added can be removed. Detected and standard items are marked not applicable instead."""
+    c = _get_item(db, ctx, item_id)
+    if c.source != "manual":
+        raise Conflict("Only items added by hand can be removed. Set this one to not applicable instead.")
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="checklist.deleted", entity_type="checklist_item",
+                 entity_id=c.id, tender_id=c.tender_id, details={"name": c.name})
+    db.delete(c)
+    db.commit()
+
+
+def update_referenced_document(db: Session, ctx: Ctx, doc_id: uuid.UUID, data: ReferencedDocumentUpdate) -> ReferencedDocumentOut:
+    m = db.scalar(select(MissingDocument).where(MissingDocument.id == doc_id, MissingDocument.organization_id == ctx.org_id))
+    if m is None or db.get(Tender, m.tender_id).deleted_at is not None:
+        raise NotFound("Referenced document")
+    changes = data.model_dump(exclude_unset=True)
+    if changes.get("resolved") is not None:
+        m.review_status = "resolved" if changes["resolved"] else "open"
+        m.resolved_by = ctx.user_id if changes["resolved"] else None
+        m.resolved_at = datetime.now(timezone.utc) if changes["resolved"] else None
+    log_activity(db, org_id=ctx.org_id, actor_id=ctx.user_id, action="referenced_document.updated",
+                 entity_type="missing_document", entity_id=m.id, tender_id=m.tender_id, details={"fields": sorted(changes)})
+    db.commit()
+    return _referenced(m)
