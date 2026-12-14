@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import Ctx, get_ctx, require_editor
 from app.db.session import get_db
 from app.schemas.requirement import RequirementList, RequirementOut, RequirementUpdate, Status
 from app.services import requirement_service as svc
@@ -29,6 +29,6 @@ def list_requirements(
 
 
 @router.patch("/requirements/{requirement_id}", response_model=RequirementOut)
-def patch_requirement(requirement_id: uuid.UUID, body: RequirementUpdate, ctx: Ctx = Depends(get_ctx),
+def patch_requirement(requirement_id: uuid.UUID, body: RequirementUpdate, ctx: Ctx = Depends(require_editor),
                       db: Session = Depends(get_db)):
     return svc.update_requirement(db, ctx, requirement_id, body)

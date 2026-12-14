@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://localhost:5173"  # the frontend dev server runs on 3000
 
     dev_auth_stub: bool = True
+    # Signs login tokens. Required in production (32+ characters); development falls back to a fixed insecure value
+    # so restarting the server does not sign everyone out. Generate one: python -c "import secrets; print(secrets.token_urlsafe(48))"
+    auth_secret: SecretStr | None = None
+    access_token_minutes: int = 480
     default_org_id: uuid.UUID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 
     storage_dir: str = "./storage"
@@ -37,6 +41,8 @@ class Settings(BaseSettings):
     def _no_auth_stub_in_production(self) -> "Settings":
         if self.app_env == "production" and self.dev_auth_stub:
             raise ValueError("DEV_AUTH_STUB must be false when APP_ENV=production")
+        if self.app_env == "production" and (self.auth_secret is None or len(self.auth_secret.get_secret_value()) < 32):
+            raise ValueError("AUTH_SECRET (at least 32 characters) is required when APP_ENV=production")
         return self
 
 

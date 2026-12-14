@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Ctx, get_ctx, get_llm_client, get_session_factory
+from app.api.deps import Ctx, get_ctx, get_llm_client, get_session_factory, require_manager
 from app.core.errors import AppError, NotFound
 from app.db.session import get_db
 from app.models import AnalysisJob
@@ -24,7 +24,7 @@ def _job_out(j: AnalysisJob) -> JobOut:
 
 @router.post("/tenders/{tender_id}/analyze", response_model=AnalyzeAccepted, status_code=202)
 def analyze(tender_id: uuid.UUID, background: BackgroundTasks, body: AnalyzeRequest | None = None,
-            ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db), client=Depends(get_llm_client),
+            ctx: Ctx = Depends(require_manager), db: Session = Depends(get_db), client=Depends(get_llm_client),
             session_factory=Depends(get_session_factory)):
     """Returns a job id immediately; the analysis runs in the background. Poll GET /analysis-jobs/{id}."""
     job = svc.start_analysis(db, ctx, get_tender(db, ctx, tender_id), client)

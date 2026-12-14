@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Ctx, get_ctx, get_session_factory, get_storage
+from app.api.deps import Ctx, get_ctx, get_session_factory, get_storage, require_manager
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFound
 from app.db.session import get_db
@@ -21,7 +21,7 @@ def upload_documents(
     tender_id: uuid.UUID,
     background: BackgroundTasks,
     files: list[UploadFile] = File(...),
-    ctx: Ctx = Depends(get_ctx),
+    ctx: Ctx = Depends(require_manager),
     db: Session = Depends(get_db),
     storage=Depends(get_storage),
     session_factory=Depends(get_session_factory),
@@ -44,7 +44,7 @@ def list_documents(tender_id: uuid.UUID, ctx: Ctx = Depends(get_ctx), db: Sessio
 
 
 @router.delete("/documents/{document_id}", status_code=204)
-def delete_document(document_id: uuid.UUID, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db),
+def delete_document(document_id: uuid.UUID, ctx: Ctx = Depends(require_manager), db: Session = Depends(get_db),
                     storage=Depends(get_storage)):
     svc.delete_document(db, ctx, storage, document_id)
     return Response(status_code=204)

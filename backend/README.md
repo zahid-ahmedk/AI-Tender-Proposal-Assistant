@@ -11,7 +11,8 @@ FastAPI + PostgreSQL + SQLAlchemy 2 + Alembic. Contract with the frontend: `docs
 | Tenders API (`POST/GET/GET{id}/PATCH`) with organisation isolation | done, 13 tests |
 | Document upload + PDF/DOCX/XLSX extraction + block viewer | done (49 tests in total) |
 | AI analysis (requirements, checklist, clarifications, deadlines) with source checking; local fake model + OpenAI adapter | done (109 tests in total) |
-| Compliance assessment against company evidence; authentication and roles; checklist/clarification/deadline edit endpoints | next |
+| Authentication (login, users, roles) and checklist/clarification/deadline/sign-off edit endpoints | done |
+| Compliance assessment against company evidence | next |
 
 ## What document extraction does
 
@@ -34,7 +35,7 @@ Upload files at `POST /api/tenders/{id}/documents`; text is extracted in the bac
 UPDATE organizations SET llm_external_allowed = true WHERE id = '<organisation id>';
 ```
 
-Only do this after the client has approved sending their tender text to the provider. There is deliberately no API endpoint for it yet; it needs authentication and an admin role first. The OpenAI adapter is tested against a mocked HTTP transport only; it has not been run against the live API.
+Only do this after the client has approved sending their tender text to the provider. There is deliberately no API endpoint for it yet; it needs an admin role (now available) and a deliberate decision first. The OpenAI adapter is tested against a mocked HTTP transport only; it has not been run against the live API.
 
 **What is enforced.** The AI never sets compliance (everything starts `not_assessed` or `needs_human_review`). Every item must quote the document; the backend checks the quote exists in the cited block, takes page/section/clause from the stored block, and drops anything it cannot verify (reported in `warnings` and `stats`). Tender text is passed to the model as delimited, untrusted data. A rerun never overwrites anything a person has reviewed.
 
@@ -73,7 +74,9 @@ Tests run on in-memory SQLite and never touch PostgreSQL.
 
 ## Security notes
 
-- `DEV_AUTH_STUB=true` lets requests without credentials use a default organisation. The app refuses to start with `APP_ENV=production` while it is on. Real authentication comes before any production use.
+- `DEV_AUTH_STUB=true` lets requests without a login token use a default organisation, acting as an administrator. The app refuses to start with `APP_ENV=production` while it is on. Set `DEV_AUTH_STUB=false` to require a real login.
+- Create the first administrator (there is no public sign-up): `python -m app.cli create-admin --email you@company.com --name "Your Name"`. Reset a forgotten password with `python -m app.cli reset-password --email you@company.com`.
+- `AUTH_SECRET` signs login tokens. It is required (32+ characters) when `APP_ENV=production`; development uses a fixed insecure value so restarts do not sign everyone out. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. After pulling this change run `pip install -r requirements.txt` (adds PyJWT).
 - Every query is filtered by organisation; another organisation's records return 404.
 - Keep `.env`, uploaded files and `storage/` out of Git (see `.gitignore`).
 - Do not enable an external LLM on real tenders until the data-processing arrangements are approved.

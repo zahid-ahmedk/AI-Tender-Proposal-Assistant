@@ -5,7 +5,7 @@ IDs are UUID strings. Dates are ISO 8601 (`YYYY-MM-DD` for date-only, full times
 
 ## 1. Conventions
 
-**Auth (phase 1 of backend):** a dev header `X-Org-Id` / `X-User-Id` stub. Real JWT auth is added before production without changing paths; requests will then use `Authorization: Bearer <token>`.
+**Auth:** `Authorization: Bearer <token>` from `POST /auth/login`. A token always wins; an invalid or expired one is `401 unauthorized` and never falls back to the dev stub. Without a token, the dev header stub (`X-Org-Id` / `X-User-Id`, acting as an administrator) applies only while `DEV_AUTH_STUB=true`; with it off, a missing token is `401`. The organisation and role always come from the database user, not from the token, so deactivating a user or changing a role takes effect on their next request. See section 2, *Authentication and users*.
 
 **Errors** (all non-2xx):
 ```json
@@ -23,6 +23,28 @@ In upload results the same codes appear per file. Extraction failures are not HT
 `pageNumber` is `null` for DOCX/XLSX, as in the frontend.
 
 ## 2. Endpoints
+
+### Authentication and users  (implemented)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/auth/login` | anyone | Body `{ email, password }` -> `{ accessToken, tokenType: "bearer", expiresIn (seconds), user }`. Wrong password, unknown email and a deactivated account all return the same `401 invalid_credentials`. After 8 failed attempts for one email (or 40 from one address) in 15 minutes: `429 too_many_attempts` |
+| GET | `/auth/me` | signed in | The current `User` |
+| POST | `/auth/change-password` | signed in | Body `{ currentPassword, newPassword }` -> `204` (`401` if the current one is wrong; `422` if the new one is too weak) |
+| GET | `/users` | any role | `{ items: User[], total }` for the whole organisation, so owners and reviewers can be picked |
+| POST | `/users` | admin | Body `{ email, fullName, role, password }` -> `201 User`. `409` if the email is used anywhere |
+| PATCH | `/users/{id}` | admin | Body `{ fullName?, role?, isActive?, password? }`. `409` for removing the only active administrator or deactivating yourself |
+
+**User**: `{ id, email, fullName, role: "admin|bid_manager|reviewer|viewer", isActive, createdAt }`. Passwords must be 10 to 128 characters, not the email address, not trivially repetitive. There is no public sign-up: the first administrator is created with `python -m app.cli create-admin`.
+
+**Roles** (`403 forbidden` when the role is too low):
+
+| Role | Can |
+|---|---|
+| viewer | read everything in the organisation |
+| reviewer | also edit review work: requirement status/comments/draft responses, checklist items and missing documents, clarifications (create, edit), deadline edits and ticking |
+| bid_manager | also create, edit and delete tenders, upload and delete documents, run analysis, delete clarifications, add and remove deadlines, sign off and revoke |
+| admin | also manage users |
 
 ### Tenders
 | Method | Path | Notes |
