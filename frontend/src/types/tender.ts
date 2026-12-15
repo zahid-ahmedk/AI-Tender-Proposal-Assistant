@@ -240,7 +240,8 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
-  department: 'Bid Management' | 'Legal & Contracts' | 'Security & Architecture' | 'Commercial Finance';
+  /** Only the demo team has departments; people from the server do not. */
+  department?: 'Bid Management' | 'Legal & Contracts' | 'Security & Architecture' | 'Commercial Finance';
   initials: string;
   email: string;
 }

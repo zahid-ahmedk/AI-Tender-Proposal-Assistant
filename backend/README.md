@@ -12,7 +12,7 @@ FastAPI + PostgreSQL + SQLAlchemy 2 + Alembic. Contract with the frontend: `docs
 | Document upload + PDF/DOCX/XLSX extraction + block viewer | done (49 tests in total) |
 | AI analysis (requirements, checklist, clarifications, deadlines) with source checking; local fake model + OpenAI adapter | done (109 tests in total) |
 | Authentication (login, users, roles) and checklist/clarification/deadline/sign-off edit endpoints | done |
-| Compliance assessment against company evidence | next |
+| Company evidence library + compliance assessment (`/evidence`, `/tenders/{id}/assess`), Alembic `0003` | done (250 tests in total) |
 
 ## What document extraction does
 

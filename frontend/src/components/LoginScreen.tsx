@@ -16,6 +16,13 @@ import { useCountUp } from '../hooks/useCountUp';
 
 interface LoginScreenProps {
   onAuthenticated: () => void;
+  /**
+   * Real sign-in against the server. When given, the form signs in with it (it throws with a readable message on
+   * failure) and the demo-only paths (Google button, sign-up, e-mailed reset link) are not shown.
+   */
+  onSignIn?: (email: string, password: string) => Promise<void>;
+  /** A line shown above the form, e.g. "Your session has expired." */
+  notice?: string;
 }
 
 type Mode = 'signin' | 'signup' | 'forgot';
@@ -194,7 +201,10 @@ function ShowcasePanel() {
   );
 }
 
-export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
+export function LoginScreen({ onAuthenticated, onSignIn, notice }: LoginScreenProps) {
+  const apiMode = Boolean(onSignIn);
+  const [busy, setBusy] = useState(false);
+  const [signInError, setSignInError] = useState('');
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -203,8 +213,20 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
   const [orgName, setOrgName] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (onSignIn) {
+      if (busy) return;
+      setBusy(true);
+      setSignInError('');
+      try {
+        await onSignIn(email, password);
+      } catch (error) {
+        setSignInError(error instanceof Error ? error.message : 'Sign-in failed.');
+        setBusy(false);
+      }
+      return;
+    }
     if (mode === 'forgot') {
       setResetSent(true);
       return;
@@ -290,7 +312,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
                       value={password}
                       onChange={setPassword}
                       labelAside={
-                        mode === 'signin' ? (
+                        mode === 'signin' && !apiMode ? (
                           <button
                             type="button"
                             onClick={() => switchMode('forgot')}
@@ -316,12 +338,29 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
                       }
                     />
 
-                    <button type="submit" className={`${primaryButtonClass} mt-1.5`}>
-                      <span>{mode === 'signin' ? 'Continue to Workspace' : 'Create Workspace'}</span>
+                    {(notice || signInError) && (
+                      <p
+                        role="alert"
+                        className={`text-[13px] rounded-lg border px-3 py-2 ${
+                          signInError ? 'text-[#BE123C] bg-[#FFF1F2] border-[#FECDD3]' : 'text-[#1E40AF] bg-[#EFF6FF] border-[#BFDBFE]'
+                        }`}
+                      >
+                        {signInError || notice}
+                      </p>
+                    )}
+
+                    <button type="submit" disabled={busy} className={`${primaryButtonClass} mt-1.5 disabled:opacity-60 disabled:cursor-not-allowed`}>
+                      <span>{busy ? 'Signing in…' : mode === 'signin' ? 'Continue to Workspace' : 'Create Workspace'}</span>
                       <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                     </button>
                   </form>
 
+                  {apiMode ? (
+                    <p className="tiq-fade-up text-center text-[13px] text-[#64748B] mt-5">
+                      Need an account or forgot your password? Ask your TenderIQ administrator.
+                    </p>
+                  ) : (
+                    <>
                   <div className="tiq-fade-up relative my-4 [@media(max-height:700px)]:my-2.5" style={{ ["--d" as string]: "0.2s" }}>
                     <div className="absolute inset-0 flex items-center">
                       <div className="w-full border-t border-[#E2E8F0]" />
@@ -350,6 +389,8 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
                       {mode === 'signin' ? 'Create one' : 'Sign in'}
                     </button>
                   </p>
+                    </>
+                  )}
                 </>
               ) : (
                 <div className="tiq-fade-up">

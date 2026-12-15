@@ -10,6 +10,8 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onOpenMobileMenu: () => void;
   onOpenUploadModal: () => void;
+  /** False for roles that cannot create tenders (the server refuses it anyway). */
+  canUpload?: boolean;
 }
 
 export const VIEW_LABELS: Record<AppView, string> = {
@@ -31,6 +33,7 @@ export function TopBar({
   onSearchChange,
   onOpenMobileMenu,
   onOpenUploadModal,
+  canUpload = true,
 }: TopBarProps) {
   return (
     <header className="h-14 bg-white border-b border-[#E2E8F0] sticky top-0 z-30 px-4 lg:px-6 flex items-center justify-between gap-4">
@@ -85,10 +88,12 @@ export function TopBar({
           />
         </div>
 
-        <Button onClick={onOpenUploadModal}>
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Upload RFP</span>
-        </Button>
+        {canUpload && (
+          <Button onClick={onOpenUploadModal}>
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Upload RFP</span>
+          </Button>
+        )}
       </div>
     </header>
   );

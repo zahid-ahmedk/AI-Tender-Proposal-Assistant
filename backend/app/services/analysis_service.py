@@ -25,7 +25,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError, Conflict
 from app.models import (
     AnalysisJob, ChecklistItem, Clarification, ComplianceReview, Deadline, DocumentBlock, DocumentVersion,
-    MissingDocument, Organization, Requirement, Tender, TenderDocument,
+    EvidenceDocument, MissingDocument, Organization, Requirement, Tender, TenderDocument,
 )
 from app.schemas.display import CATEGORY_OUT, GROUP_OUT
 from app.schemas.llm_output import StageParseError, parse_stage
@@ -131,6 +131,11 @@ def recover_interrupted_work(session_factory) -> dict:
         for v in versions:
             v.processing_status, v.error_code = "failed", "interrupted"
             v.error_message = "Reading was interrupted by a server restart; upload the file again"
+        for e in db.scalars(select(EvidenceDocument).where(
+                EvidenceDocument.processing_status.in_(("uploaded", "extracting")))):
+            e.processing_status, e.error_code = "failed", "interrupted"
+            e.error_message = "Reading was interrupted by a server restart; upload the file again"
+            versions.append(e)
         db.commit()
         return {"jobs": len(jobs), "documents": len(versions)}
 

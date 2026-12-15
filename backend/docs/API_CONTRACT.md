@@ -157,6 +157,33 @@ Each `submissionRequirements` item is `{ name, group, mandatory, source }` where
 ```
 `aiAssessment` is read-only and never changes. A `PATCH` that changes `status` appends a decision; a `comment` is required to move a `needs_human_review` or `non_compliant` requirement to `compliant`. `confidence` is `null` (not scored). The document sections used by the frontend's analyzer view are not provided yet.
 
+### Company evidence and compliance assessment  (implemented)
+
+The evidence library holds the company's own documents (certificates, policies, past projects...). It belongs to the organisation, not to a tender, so it is uploaded once and used for every tender. Any role can read it; `bid_manager` and above change it.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/evidence` | `{ items: Evidence[], total }` |
+| POST | `/evidence` | `multipart/form-data`: `file` (PDF/DOCX/XLSX) plus optional `title`, `evidenceType`, `validUntil` (`YYYY-MM-DD`), `notes`. `201` with the item; text extraction runs in the background, so poll `GET /evidence` until `processingStatus` is `extracted` or `failed` |
+| PATCH | `/evidence/{id}` | `{ title?, evidenceType?, validUntil?, notes? }` |
+| DELETE | `/evidence/{id}` | `204`. The file and its extracted text are removed; earlier assessments keep their short quotes |
+| POST | `/tenders/{id}/assess` | `202 { jobId, status: "queued", stage, progress }`. Poll `GET /analysis-jobs/{jobId}` (`kind: "assessment"`) |
+| GET | `/tenders/{id}/assessment` | Latest finished run: `{ jobId, finishedAt, stats, warnings, provider, model, evidenceDocuments }` |
+
+**Evidence** `{ id, title, evidenceType: certificate|policy|past_project|financial|insurance|cv|other, fileName, kind, size, pages, processingStatus, errorCode, errorMessage, warnings, blockCount, validUntil, expired, notes, uploadedAt }`.
+
+Errors on upload: `415 unsupported_file_type`, `413 file_too_large`, `409 conflict` (same file already in the library), `422 validation_error`. Errors on `assess`: `409 no_evidence` (nothing uploaded or nothing readable), `409 conflict` (no requirements yet, evidence still being read, or a job already running), `403 external_llm_not_allowed`.
+
+How a requirement is assessed: the passages of the evidence library most likely to answer it are found by keyword search (no embeddings), the model is shown only those, and the result goes into the requirement's `aiAssessment` and `status`. Rules the server enforces:
+
+- A `compliant`, `partially_compliant` or `non_compliant` result must carry at least one quote that really appears in the cited passage. Otherwise the requirement becomes `needs_human_review`.
+- Missing evidence is never `non_compliant`. Requirements with no matching passage become `needs_human_review` with the rationale "No passage in the company evidence library matched this requirement".
+- Evidence that has expired, or expires before the tender's submission deadline, cannot support `compliant`.
+- A requirement that is high risk or has an unclear obligation is never made `compliant` automatically: `aiAssessment.status` may say `compliant`, but `status` is `needs_human_review`.
+- A status a person has set is never overwritten. Re-running an assessment replaces earlier AI results only.
+- `aiAssessment.evidence` entries: `{ documentId, fileName, title, pageNumber, sectionRef, quote, validUntil, expired, expiresBeforeDeadline }`. `confidence` stays `null`.
+- Re-running the document analysis (`/analyze`) rebuilds untouched requirements, so run the assessment again afterwards.
+
 ### Checklist, missing documents, clarifications, deadlines, reviews  (implemented)
 | Method | Path | Response |
 |---|---|---|

@@ -12,6 +12,7 @@ class AnalysisJob(IdMixin, TimestampMixin, Base):
     __tablename__ = "analysis_jobs"
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     tender_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenders.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="extraction")  # extraction | assessment
     status: Mapped[str] = mapped_column(String(12), default="queued")
     stage: Mapped[str | None] = mapped_column(String(40))
     progress: Mapped[int] = mapped_column(SmallInteger, default=0)
@@ -24,7 +25,10 @@ class AnalysisJob(IdMixin, TimestampMixin, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     requested_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    __table_args__ = (in_check("status", enums.JOB_STATUSES, "ck_analysis_jobs_status"),)
+    __table_args__ = (
+        in_check("status", enums.JOB_STATUSES, "ck_analysis_jobs_status"),
+        in_check("kind", enums.JOB_KINDS, "ck_analysis_jobs_kind"),
+    )
 
 
 class Requirement(IdMixin, TimestampMixin, Base):

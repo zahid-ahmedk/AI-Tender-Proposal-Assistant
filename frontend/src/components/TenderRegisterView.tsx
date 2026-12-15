@@ -29,6 +29,10 @@ interface TenderRegisterViewProps {
   onOpenUploadModal: () => void;
   onExportCsv: (csv: string, filename: string) => void;
   onDeleteTender: (tenderId: string) => void;
+  /** False for roles that cannot delete tenders or sign off (the server refuses it anyway). */
+  canManage?: boolean;
+  /** When set, a sign-off is recorded as this person and the reviewer picker is not shown. */
+  currentUserId?: string;
 }
 
 const FIELD =
@@ -69,8 +73,10 @@ export function TenderRegisterView({
   onOpenUploadModal,
   onExportCsv,
   onDeleteTender,
+  canManage = true,
+  currentUserId,
 }: TenderRegisterViewProps) {
-  const [reviewerId, setReviewerId] = useState('');
+  const [reviewerId, setReviewerId] = useState(currentUserId ?? '');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
@@ -109,14 +115,14 @@ export function TenderRegisterView({
   return (
     <div className="space-y-5 max-w-[1200px] mx-auto">
       <TenderContextBar tenders={tenders} activeTender={tender} onSelectTender={onSelectTender}>
-        <Button variant="secondary"
+        {canManage && <Button variant="secondary"
           type="button"
           onClick={() => onDeleteTender(tender.id)}
           className="hover:!bg-[#FFF1F2] hover:!border-[#FECDD3] hover:text-[#BE123C]"
         >
           <Trash2 className="w-4 h-4" aria-hidden="true" />
           <span>Delete tender</span>
-        </Button>
+        </Button>}
       </TenderContextBar>
 
       <Section
@@ -304,16 +310,25 @@ export function TenderRegisterView({
                   {signOff.note && ` ${signOff.note}`}
                 </p>
               </div>
-              <Button variant="secondary"
-                type="button"
-                onClick={() => onUpdateTender(tender.id, { signOff: undefined })}
-              >
-                <Undo2 className="w-4 h-4" aria-hidden="true" />
-                <span>Withdraw sign-off</span>
-              </Button>
+              {canManage && (
+                <Button variant="secondary"
+                  type="button"
+                  onClick={() => onUpdateTender(tender.id, { signOff: undefined })}
+                >
+                  <Undo2 className="w-4 h-4" aria-hidden="true" />
+                  <span>Withdraw sign-off</span>
+                </Button>
+              )}
             </div>
+          ) : !canManage ? (
+            <p className="text-[13px] text-[#475569]">Only a bid manager or administrator can sign off a tender.</p>
           ) : (
             <form onSubmit={handleSignOff} className="flex flex-wrap items-end gap-3">
+              {currentUserId ? (
+                <p className="text-[12.5px] text-[#475569] self-center">
+                  Signing off as <span className="font-semibold text-[#0F172A]">{reviewerName(teamMembers, currentUserId)}</span>
+                </p>
+              ) : (
               <div className="flex flex-col gap-1">
                 <label htmlFor="signoff-reviewer" className="text-[12px] font-medium text-[#475569]">
                   Reviewer
@@ -335,6 +350,7 @@ export function TenderRegisterView({
                   ))}
                 </select>
               </div>
+              )}
               <div className="flex flex-col gap-1 flex-1 min-w-[240px]">
                 <label htmlFor="signoff-note" className="text-[12px] font-medium text-[#475569]">
                   Note {open > 0 ? '(required while items are open)' : '(optional)'}

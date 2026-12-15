@@ -12,6 +12,7 @@ import type {
   ReferencedDocument,
   RequirementItem,
   RiskDetectionRule,
+  TeamMember,
   TenderRecord,
   UploadRfpInput,
 } from './types/tender';
@@ -26,6 +27,8 @@ import {
   buildComplianceMatrixCsv,
   calculatePortfolioMetrics,
 } from './utils/tenderMetrics';
+import { usersApi } from './api/auth';
+import { canEdit, canManage, ROLE_LABELS, toTeamMembers, type AuthUser } from './api/team';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/OverviewView';
@@ -109,7 +112,13 @@ function readStored<T>(key: string, fallback: T): T {
   }
 }
 
-export default function App({ onSignOut }: { onSignOut?: () => void }) {
+export default function App({ onSignOut, currentUser }: { onSignOut?: () => void; currentUser?: AuthUser }) {
+  // The team: people from the server when signed in for real, otherwise the demo team.
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(TEAM_MEMBERS);
+  // Without a signed-in user (demo mode) nothing is restricted. The server enforces roles either way.
+  const mayEdit = !currentUser || canEdit(currentUser.role);
+  const mayManage = !currentUser || canManage(currentUser.role);
+
   // API mode (VITE_API_URL set): tenders come from the backend. Otherwise seed data + localStorage as before.
   const [tenders, setTenders] = useState<TenderRecord[]>(() =>
     API_ENABLED ? [] : readStored(STORAGE_KEYS.tenders, INITIAL_TENDERS)
@@ -163,6 +172,21 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   }, []);
 
   // A new page should start at the top, not at the previous page's scroll position.
+  const currentUserId = currentUser?.id;
+  const refreshTeam = useCallback(async () => {
+    if (!API_ENABLED || !currentUserId) return;
+    try {
+      const { items } = await usersApi.list();
+      setTeamMembers(toTeamMembers(items, currentUserId));
+    } catch (error) {
+      pushToast(describeApiError(error), 'error');
+    }
+  }, [currentUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    void refreshTeam();
+  }, [refreshTeam]);
+
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [activeView]);
@@ -577,7 +601,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       tenderTitle: tender.title,
       requirement,
       ownerName:
-        TEAM_MEMBERS.find((m) => m.id === requirement.ownerId)?.name ?? 'Unassigned',
+        teamMembers.find((m) => m.id === requirement.ownerId)?.name ?? 'Unassigned',
     }));
     const csv = buildComplianceMatrixCsv(rows);
     triggerCsvDownload(csv, `${tender.refNumber}-compliance-matrix.csv`);
@@ -646,6 +670,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
         highRiskCount={portfolioMetrics.totalHighRiskFlags}
         activeTendersCount={portfolioMetrics.activeTendersCount}
         onSignOut={onSignOut}
+        userLabel={currentUser ? { name: currentUser.fullName, role: ROLE_LABELS[currentUser.role] } : undefined}
       />
 
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
@@ -656,7 +681,14 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           onSearchChange={setGlobalSearch}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenUploadModal={() => setUploadModalOpen(true)}
+          canUpload={mayManage}
         />
+
+        {!mayEdit && (
+          <div role="status" className="px-4 sm:px-6 py-2 bg-[#F1F5F9] border-b border-[#E2E8F0] text-[13px] text-[#475569]">
+            You have read-only access. Ask an administrator if you need to make changes.
+          </div>
+        )}
 
         {API_ENABLED && apiStatus === 'loading' && (
           <div role="status" className="px-4 sm:px-6 py-2.5 bg-[#EFF6FF] border-b border-[#BFDBFE] text-[13px] text-[#1E40AF]">
@@ -704,12 +736,13 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
             {activeView === 'overview' && (
               <OverviewView
                 tenders={tenders}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 globalSearch={globalSearch}
                 onInspectTender={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
                 onViewAllEscalations={() => setActiveView('matrix')}
                 onDeleteTender={handleRequestDeleteTender}
+                canManage={mayManage}
               />
             )}
 
@@ -719,7 +752,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
                   tenders={tenders}
                   activeTender={activeTender}
                   selectedRequirementId={selectedRequirementId}
-                  teamMembers={TEAM_MEMBERS}
+                  teamMembers={teamMembers}
                   libraryEntries={libraryEntries}
                   onSelectTender={(id) => {
                     setActiveTenderId(id);
@@ -749,7 +782,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
             {activeView === 'matrix' && (
               <ComplianceMatrixView
                 tenders={tenders}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 globalSearch={globalSearch}
                 onUpdateRequirement={handleUpdateRequirement}
                 onBulkUpdateRequirements={handleBulkUpdateRequirements}
@@ -762,7 +795,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
               <DocumentChecklistView
                 tenders={tenders}
                 activeTender={activeTender}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 onSelectTender={(id) => setActiveTenderId(id)}
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}
@@ -775,7 +808,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
               <ClarificationsView
                 tenders={tenders}
                 activeTender={activeTender}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 onSelectTender={(id) => setActiveTenderId(id)}
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}
@@ -799,20 +832,22 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
               <TenderRegisterView
                 tenders={tenders}
                 activeTender={activeTender}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 onSelectTender={(id) => setActiveTenderId(id)}
                 onUpdateTender={handleUpdateTender}
                 onInspectClause={handleInspectTender}
                 onOpenUploadModal={() => setUploadModalOpen(true)}
                 onExportCsv={triggerCsvDownload}
                 onDeleteTender={handleRequestDeleteTender}
+                canManage={mayManage}
+                currentUserId={currentUser?.id}
               />
             )}
 
             {activeView === 'library' && (
               <AnswerLibraryView
                 entries={libraryEntries}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 globalSearch={globalSearch}
                 onAddEntry={handleAddLibraryEntry}
                 onDeleteEntry={handleDeleteLibraryEntry}
@@ -822,10 +857,12 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
             {activeView === 'team' && (
               <TeamRulesView
                 tenders={tenders}
-                teamMembers={TEAM_MEMBERS}
+                teamMembers={teamMembers}
                 riskRules={riskRules}
                 onToggleRule={handleToggleRule}
                 onRescanAll={handleRescanAllTenders}
+                currentUser={currentUser}
+                onUsersChanged={refreshTeam}
               />
             )}
             </Suspense>

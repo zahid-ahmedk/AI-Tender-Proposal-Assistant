@@ -21,3 +21,5 @@ DEADLINE_KINDS = ("submission", "clarification_cutoff", "site_visit", "bid_decis
 DETECTION_SOURCES = ("detected", "manual")
 ASSIGNMENT_KINDS = ("review", "sign_off")
 ASSIGNMENT_STATUSES = ("open", "done")
+JOB_KINDS = ("extraction", "assessment")
+EVIDENCE_TYPES = ("certificate", "policy", "past_project", "financial", "insurance", "cv", "other")

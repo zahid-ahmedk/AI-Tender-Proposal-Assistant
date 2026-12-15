@@ -137,3 +137,17 @@ if __name__ == "__main__":
     make_boq_xlsx(SAMPLES_DIR / "sample_boq.xlsx")
     make_analysis_tender_pdf(SAMPLES_DIR / "sample_tender_for_analysis.pdf")
     print("Sample files written to", SAMPLES_DIR)
+
+
+def make_text_pdf(path: Path, pages: list[list[str]]) -> Path:
+    """A simple PDF: one list of lines per page. Used for company-evidence test files."""
+    doc = pymupdf.open()
+    for lines in pages:
+        page = doc.new_page()
+        y = 72
+        for line in lines:
+            page.insert_text((72, y), line, fontsize=10)
+            y += 22
+    doc.save(path)
+    doc.close()
+    return path

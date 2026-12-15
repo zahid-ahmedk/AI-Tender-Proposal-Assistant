@@ -6,6 +6,8 @@
  * - No tender text is ever logged.
  */
 
+import { getToken, notifyUnauthorized } from './session';
+
 export const API_BASE_URL: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 /** True when the app should talk to the backend instead of using seed data + localStorage. */
@@ -75,7 +77,9 @@ async function toApiError(response: Response): Promise<ApiError> {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_ENABLED) throw new ApiError(0, 'api_disabled', 'VITE_API_URL is not set.');
   const { method = 'GET', body, formData, query, signal } = options;
-  const headers: Record<string, string> = { Accept: 'application/json', ...devHeaders() };
+  const token = getToken();
+  // A login token always replaces the dev identity headers (the server ignores them then anyway).
+  const headers: Record<string, string> = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : devHeaders()) };
   let payload: BodyInit | undefined;
   if (formData) {
     payload = formData; // the browser sets the multipart boundary itself
@@ -91,7 +95,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'network_error', 'Cannot reach the server. Check that the backend is running.');
   }
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    const error = await toApiError(response);
+    // Only a rejected session signs the person out. A wrong password on the login or change-password call
+    // is code "invalid_credentials" and must not.
+    if (error.status === 401 && error.code === 'unauthorized' && token) notifyUnauthorized();
+    throw error;
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -103,6 +113,7 @@ export function describeApiError(error: unknown): string {
       return 'External AI is not enabled for this organisation. Use the local analysis model or get the client’s written approval first.';
     }
     if (error.code === 'llm_not_configured') return 'The AI model is not configured on the server.';
+    if (error.code === 'forbidden') return 'Your role does not allow this action. Ask an administrator if you need access.';
     return error.message;
   }
   return error instanceof Error ? error.message : 'Something went wrong.';

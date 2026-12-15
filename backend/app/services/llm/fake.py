@@ -77,6 +77,8 @@ class FakeLLM:
     def complete_json(self, *, system: str, user: str) -> str:
         stage = re.match(r"STAGE: (\w+)", user).group(1)
         self.calls.append({"stage": stage, "system": system, "user": user})
+        if stage == "assessment":
+            return json.dumps(self._assessment(user))
         blocks = _blocks(user)
         handler = {"overview": self._overview, "requirements": self._requirements, "submission": self._submission}[stage]
         return json.dumps(handler(blocks))
@@ -163,3 +165,28 @@ class FakeLLM:
                     clar.append({"question": f"Please clarify: {_strip_number(sentence)[:200]}", "category": _category(sentence),
                                  "priority": "medium", "kind": kind, "ref": ref, "quote": sentence[:300]})
         return {"submission_items": items, "referenced_documents": refs, "deadlines": deadlines, "clarifications": clar}
+
+    def _assessment(self, user: str) -> dict:
+        """Compare each requirement with its passages by shared words. Crude, but follows the real answer shape."""
+        from app.services.retrieval import tokens
+
+        out = []
+        for m in re.finditer(r"REQUIREMENT (R\d+) [^\n]*\n(.*?)\nEVIDENCE:\n(.*?)(?=\nREQUIREMENT R\d+ |<<<END-)", user, re.S):
+            label, head, rest = m.group(1), m.group(2), m.group(3)
+            want = set(tokens(head))
+            best, best_ratio, best_sentence = None, 0.0, ""
+            for pm in re.finditer(r"^\[(E\d+)\b[^\n]*\]\n([^\n]*)$", rest, re.M):
+                ref, text = pm.group(1), pm.group(2)
+                for sentence in (_sentences(text) or [text]):
+                    ratio = len(want & set(tokens(sentence))) / len(want) if want else 0.0
+                    if ratio > best_ratio:
+                        best, best_ratio, best_sentence = ref, ratio, sentence
+            if best and best_ratio >= 0.6:
+                status = "compliant"
+            elif best and best_ratio >= 0.3:
+                status = "partially_compliant"
+            else:
+                status = "insufficient_evidence"
+            out.append({"id": label, "status": status, "rationale": f"{round(best_ratio * 100)}% of the requirement's key words appear in the evidence.",
+                        "evidence": [{"ref": best, "quote": best_sentence[:300]}] if best and status != "insufficient_evidence" else []})
+        return {"assessments": out}

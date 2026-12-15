@@ -204,7 +204,7 @@ T = f"/api/tenders/{ANY}"
 MATRIX = [
     ("GET", "/api/tenders", "viewer"), ("GET", f"{T}/requirements", "viewer"), ("GET", f"{T}/checklist", "viewer"),
     ("GET", f"{T}/clarifications", "viewer"), ("GET", f"{T}/deadlines", "viewer"), ("GET", f"{T}/reviews", "viewer"),
-    ("GET", "/api/users", "viewer"),
+    ("GET", "/api/users", "viewer"), ("GET", "/api/evidence", "viewer"), ("GET", f"{T}/assessment", "viewer"),
     ("PATCH", f"/api/requirements/{ANY}", "reviewer"), ("POST", f"{T}/checklist", "reviewer"),
     ("PATCH", f"/api/checklist-items/{ANY}", "reviewer"), ("DELETE", f"/api/checklist-items/{ANY}", "reviewer"),
     ("PATCH", f"/api/missing-documents/{ANY}", "reviewer"), ("POST", f"{T}/clarifications", "reviewer"),
@@ -214,6 +214,8 @@ MATRIX = [
     ("POST", f"{T}/analyze", "bid_manager"), ("DELETE", f"/api/clarifications/{ANY}", "bid_manager"),
     ("POST", f"{T}/deadlines", "bid_manager"), ("DELETE", f"/api/deadlines/{ANY}", "bid_manager"),
     ("POST", f"{T}/reviews/sign-off", "bid_manager"), ("DELETE", f"{T}/reviews/sign-off", "bid_manager"),
+    ("POST", "/api/evidence", "bid_manager"), ("PATCH", f"/api/evidence/{ANY}", "bid_manager"),
+    ("DELETE", f"/api/evidence/{ANY}", "bid_manager"), ("POST", f"{T}/assess", "bid_manager"),
     ("POST", "/api/users", "admin"), ("PATCH", f"/api/users/{ANY}", "admin"),
 ]
 RANK = {"viewer": 0, "reviewer": 1, "bid_manager": 2, "admin": 3}

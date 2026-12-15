@@ -38,6 +38,8 @@ interface OverviewViewProps {
   onOpenUploadModal: () => void;
   onViewAllEscalations: () => void;
   onDeleteTender: (tenderId: string) => void;
+  /** False for roles that cannot delete tenders (the server refuses it anyway). */
+  canManage?: boolean;
 }
 
 const STAGE_META: Array<{ stage: TenderStage; label: string; bar: string }> = [
@@ -75,6 +77,7 @@ export function OverviewView({
   onOpenUploadModal,
   onViewAllEscalations,
   onDeleteTender,
+  canManage = true,
 }: OverviewViewProps) {
   const [stageFilter, setStageFilter] = useState<StageFilter>('All');
   const [sortBy, setSortBy] = useState<SortField>('deadline');
@@ -400,18 +403,20 @@ export function OverviewView({
                           >
                             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteTender(tender.id);
-                            }}
-                            aria-label={`Delete ${tender.title}`}
-                            title="Delete tender"
-                            className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
+                          {canManage && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteTender(tender.id);
+                              }}
+                              aria-label={`Delete ${tender.title}`}
+                              title="Delete tender"
+                              className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-[6px] border border-[#E2E8F0] bg-white hover:bg-[#FFF1F2] hover:border-[#FECDD3] text-[#64748B] hover:text-[#BE123C] transition-colors shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

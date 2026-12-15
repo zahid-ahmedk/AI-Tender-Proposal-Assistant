@@ -6,6 +6,9 @@ import type {
   TenderRecord,
 } from '../types/tender';
 import { RiskSeverityBadge } from './StatusBadge';
+import { AccountPanel } from './AccountPanel';
+import { API_ENABLED } from '../api/client';
+import type { AuthUser } from '../api/team';
 
 interface TeamRulesViewProps {
   tenders: TenderRecord[];
@@ -13,6 +16,9 @@ interface TeamRulesViewProps {
   riskRules: RiskDetectionRule[];
   onToggleRule: (ruleId: string) => void;
   onRescanAll: () => void;
+  /** Signed-in user (server mode). Enables account settings and, for administrators, user management. */
+  currentUser?: AuthUser;
+  onUsersChanged?: () => void;
 }
 
 export function TeamRulesView({
@@ -21,6 +27,8 @@ export function TeamRulesView({
   riskRules,
   onToggleRule,
   onRescanAll,
+  currentUser,
+  onUsersChanged,
 }: TeamRulesViewProps) {
   const allRequirements = tenders.flatMap((t) => t.requirements);
   const enabledCount = riskRules.filter((r) => r.enabled).length;
@@ -141,7 +149,7 @@ export function TeamRulesView({
                         {member.name}
                       </div>
                       <div className="text-[12px] text-[#64748B] truncate">
-                        {member.role} · {member.department}
+                        {member.department ? `${member.role} · ${member.department}` : member.role}
                       </div>
                     </div>
                   </div>
@@ -168,6 +176,8 @@ export function TeamRulesView({
           </ul>
         </section>
       </div>
+
+      {API_ENABLED && currentUser && <AccountPanel currentUser={currentUser} onUsersChanged={onUsersChanged ?? (() => {})} />}
     </div>
   );
 }

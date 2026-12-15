@@ -14,6 +14,7 @@ class AnalyzeRequest(CamelModel):
 class JobOut(CamelModel):
     id: uuid.UUID
     tender_id: uuid.UUID
+    kind: Literal["extraction", "assessment"] = "extraction"
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
     stage: str | None
     progress: int

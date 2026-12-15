@@ -28,6 +28,8 @@ interface SidebarProps {
   activeTendersCount: number;
   /** When provided, a Sign Out button is shown at the bottom of the sidebar. */
   onSignOut?: () => void;
+  /** Who is signed in. Shown above Sign Out. */
+  userLabel?: { name: string; role: string };
 }
 
 interface NavItem {
@@ -80,6 +82,7 @@ export function Sidebar({
   highRiskCount,
   activeTendersCount,
   onSignOut,
+  userLabel,
 }: SidebarProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   useDialogFocus(mobileOpen, onCloseMobile, drawerRef);
@@ -229,6 +232,12 @@ export function Sidebar({
 
       {/* Footer: Sign Out */}
       <div className="px-2.5 py-2 border-t border-white/15 shrink-0 space-y-1">
+        {userLabel && !isCompact && (
+          <div className="px-2.5 pb-1 min-w-0">
+            <p className="text-[13px] font-semibold text-white truncate">{userLabel.name}</p>
+            <p className="text-[11.5px] text-blue-100 truncate">{userLabel.role}</p>
+          </div>
+        )}
         {onSignOut && (
           <button
             type="button"

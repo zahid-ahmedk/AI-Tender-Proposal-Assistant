@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, auth, checklist, clarifications, deadlines, documents, requirements, reviews, tenders, users
+from app.api.routes import analysis, auth, checklist, clarifications, deadlines, documents, evidence, requirements, reviews, tenders, users
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.middleware import BodySizeLimit
@@ -42,6 +42,7 @@ api.include_router(auth.router)
 api.include_router(users.router)
 api.include_router(tenders.router)
 api.include_router(documents.router)
+api.include_router(evidence.router)
 for _r in (analysis, requirements, checklist, clarifications, deadlines, reviews):
     api.include_router(_r.router)
 app.include_router(api)
