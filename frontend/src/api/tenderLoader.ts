@@ -1,7 +1,7 @@
 import type { TenderRecord, UploadRfpInput } from '../types/tender';
 import { buildSections, toTenderRecord } from './adapters';
 import { ApiError } from './client';
-import { analysisApi, documentsApi, requirementsApi, tendersApi, workflowApi } from './endpoints';
+import { analysisApi, assessmentApi, documentsApi, requirementsApi, tendersApi, workflowApi } from './endpoints';
 import type { ApiBlock, ApiList, ApiRequirement } from './types';
 
 const PAGE = 200;
@@ -76,6 +76,22 @@ export async function runAnalysis(tenderId: string, onProgress: (p: PipelineProg
   }
 }
 
+
+/** Check every requirement of a tender against the company evidence library, and wait for the result. */
+export async function runAssessment(tenderId: string, onProgress: (percent: number) => void = () => {}): Promise<void> {
+  const started = await assessmentApi.start(tenderId);
+  const jobStart = Date.now();
+  for (;;) {
+    const job = await analysisApi.job(started.jobId);
+    onProgress(job.progress);
+    if (job.status === 'succeeded') return;
+    if (job.status === 'failed' || job.status === 'cancelled') {
+      throw new ApiError(500, job.errorCode ?? 'assessment_failed', job.errorMessage ?? 'The assessment failed.');
+    }
+    if (Date.now() - jobStart > POLL_LIMIT_MS) throw new ApiError(504, 'assessment_timeout', 'The assessment took too long.');
+    await sleep(POLL_MS);
+  }
+}
 
 export type PipelineStage = 'creating' | 'uploading' | 'reading' | 'analyzing' | 'loading';
 

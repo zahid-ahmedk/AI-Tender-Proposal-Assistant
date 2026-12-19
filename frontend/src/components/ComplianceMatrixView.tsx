@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, CheckCircle2, AlertTriangle, Clock, ExternalLink } from 'lucide-react';
+import { Download, CheckCircle2, AlertTriangle, Clock, ExternalLink, BadgeCheck, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import type {
+  AiAssessmentInfo,
   ComplianceStatus,
   RequirementCategory,
   RequirementItem,
@@ -15,6 +16,7 @@ import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { pageLabel } from '../utils/tenderMetrics';
 import { isRiskUnassessed } from '../utils/rfpAnalyzer';
+import { AI_STATUS_LABELS, formatDay, hasAssessment } from '../api/evidence';
 
 const STATUS_SELECT_STYLES: Record<ComplianceStatus, string> = {
   compliant: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
@@ -63,6 +65,90 @@ function StatusSelect({
   );
 }
 
+
+const AI_CHIP_STYLES: Record<AiAssessmentInfo['status'], string> = {
+  compliant: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
+  partially_compliant: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  non_compliant: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+  needs_human_review: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
+  not_assessed: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
+};
+
+/** The AI's suggestion and a toggle for the evidence behind it. Shown only after an assessment has run. */
+function AiAssessmentToggle({ requirement, open, onToggle }: { requirement: RequirementItem; open: boolean; onToggle: () => void }) {
+  const ai = requirement.aiAssessment;
+  if (!hasAssessment(ai)) return null;
+  const n = ai.evidence.length;
+  return (
+    <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[11px] font-semibold ${AI_CHIP_STYLES[ai.status]}`}>
+        <BadgeCheck className="w-3 h-3" aria-hidden="true" />
+        AI: {AI_STATUS_LABELS[ai.status]}
+      </span>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`ai-panel-${requirement.id}`}
+        onClick={onToggle}
+        className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[#2563EB] hover:underline"
+      >
+        <span>{open ? 'Hide details' : n > 0 ? `Show evidence (${n})` : 'Why?'}</span>
+        {open ? <ChevronUp className="w-3 h-3" aria-hidden="true" /> : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+function AiAssessmentPanel({ requirement }: { requirement: RequirementItem }) {
+  const ai = requirement.aiAssessment;
+  if (!hasAssessment(ai)) return null;
+  return (
+    <div id={`ai-panel-${requirement.id}`} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[6px] p-3 space-y-2.5 text-[12.5px] text-[#334155]">
+      <p>
+        <strong className="text-[#0F172A]">AI suggestion: {AI_STATUS_LABELS[ai.status]}.</strong>{' '}
+        {ai.rationale || 'No explanation was given.'}
+      </p>
+      {ai.evidence.length > 0 ? (
+        <ul className="space-y-2" aria-label="Evidence the AI cited">
+          {ai.evidence.map((e, i) => (
+            <li key={`${e.fileName}-${i}`} className="bg-white border border-[#E2E8F0] rounded-[6px] p-2.5">
+              <div className="flex items-center gap-2 flex-wrap text-[11.5px] text-[#64748B]">
+                <span className="font-semibold text-[#0F172A]">{e.title}</span>
+                <span aria-hidden="true">·</span>
+                <span>{pageLabel(e.pageNumber)}</span>
+                {e.sectionRef && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>§{e.sectionRef}</span>
+                  </>
+                )}
+                {e.expired && (
+                  <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFF1F2] border border-[#FECDD3] text-[11px] font-semibold text-[#BE123C]">
+                    Expired {formatDay(e.validUntil)}
+                  </span>
+                )}
+                {!e.expired && e.expiresBeforeDeadline && (
+                  <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFFBEB] border border-[#FDE68A] text-[11px] font-semibold text-[#B45309]">
+                    Expires {formatDay(e.validUntil)}, before the deadline
+                  </span>
+                )}
+              </div>
+              <blockquote className="mt-1.5 border-l-2 border-[#CBD5E1] pl-2.5 text-[#334155]">{e.quote}</blockquote>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[#64748B]">No evidence passage was cited for this requirement.</p>
+      )}
+      <p className="text-[11.5px] text-[#64748B]">
+        {requirement.statusSetByHuman
+          ? 'A person set this status, so the assessment did not change it.'
+          : 'This is a suggestion. Check the quote against the original document before relying on it.'}
+      </p>
+    </div>
+  );
+}
+
 interface ComplianceMatrixViewProps {
   tenders: TenderRecord[];
   teamMembers: TeamMember[];
@@ -85,6 +171,12 @@ interface ComplianceMatrixViewProps {
       ownerName: string;
     }>
   ) => void;
+  /** API mode only: bid managers and administrators may run the assessment. */
+  canAssess?: boolean;
+  /** Tender being assessed right now, with the job's progress. */
+  assessing?: { tenderId: string; percent: number } | null;
+  onRunAssessment?: (tenderId: string) => void;
+  onOpenEvidence?: () => void;
 }
 
 export function ComplianceMatrixView({
@@ -95,11 +187,19 @@ export function ComplianceMatrixView({
   onBulkUpdateRequirements,
   onInspectClause,
   onExportCsv,
+  canAssess = false,
+  assessing = null,
+  onRunAssessment,
+  onOpenEvidence,
 }: ComplianceMatrixViewProps) {
   const [tenderFilter, setTenderFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<'All' | RequirementCategory>('All');
   const [statusFilter, setStatusFilter] = useState<'all' | ComplianceStatus>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [openAiIds, setOpenAiIds] = useState<string[]>([]);
+  const toggleAi = (id: string) => setOpenAiIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  // The assessment runs on one tender: the one chosen in the filter, or the only tender there is.
+  const assessTargetId = tenderFilter !== 'all' ? tenderFilter : tenders.length === 1 ? tenders[0].id : null;
 
   const allRows = useMemo(() => {
     return tenders.flatMap((tender) =>
@@ -198,6 +298,17 @@ export function ComplianceMatrixView({
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {canAssess && onRunAssessment && (
+          <Button
+            onClick={() => assessTargetId && onRunAssessment(assessTargetId)}
+            disabled={!assessTargetId || !!assessing}
+            title={assessTargetId ? 'Check every requirement of this tender against your company evidence' : 'Choose a tender in the filter first'}
+          >
+            {assessing ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <BadgeCheck className="w-4 h-4" aria-hidden="true" />}
+            <span>{assessing ? `Assessing… ${assessing.percent}%` : 'Assess against evidence'}</span>
+          </Button>
+        )}
         <button
           type="button"
           onClick={() =>
@@ -215,7 +326,18 @@ export function ComplianceMatrixView({
           <Download className="w-4 h-4 text-[#64748B]" aria-hidden="true" />
           <span>Export CSV ({filteredRows.length})</span>
         </button>
+        </div>
       </div>
+      {canAssess && !assessTargetId && (
+        <p className="text-[12.5px] text-[#64748B] -mt-2">Choose a tender in the filter below to check it against your company evidence.</p>
+      )}
+      {canAssess && onOpenEvidence && (
+        <p className="text-[12.5px] text-[#64748B] -mt-2">
+          The assessment uses the documents in{' '}
+          <button type="button" onClick={onOpenEvidence} className="font-medium text-[#2563EB] hover:underline">Company Evidence</button>.
+          It only suggests a result; your status is never changed if you set it yourself.
+        </p>
+      )}
 
       {/* Summary Bar */}
       <Card as="section" className="p-4 flex flex-wrap items-center justify-between gap-4">
@@ -411,8 +533,8 @@ export function ComplianceMatrixView({
                 {filteredRows.map(({ tender, requirement, ownerName }) => {
                   const checked = selectedIds.includes(requirement.id);
                   return (
+                    <React.Fragment key={requirement.id}>
                     <tr
-                      key={requirement.id}
                       className={`${
                         checked ? 'bg-[#EFF6FF]/40' : 'bg-white hover:bg-[#F8FAFC]'
                       } transition-colors`}
@@ -439,6 +561,7 @@ export function ComplianceMatrixView({
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">{pageLabel(requirement.pageNumber)}</span>
                         </div>
+                        <AiAssessmentToggle requirement={requirement} open={openAiIds.includes(requirement.id)} onToggle={() => toggleAi(requirement.id)} />
                       </td>
                       <td className="py-3 px-3 text-[12px] font-medium text-[#475569] whitespace-nowrap">
                         {requirement.category}
@@ -474,6 +597,15 @@ export function ComplianceMatrixView({
                         </button>
                       </td>
                     </tr>
+                    {openAiIds.includes(requirement.id) && hasAssessment(requirement.aiAssessment) && (
+                      <tr className="bg-white">
+                        <td />
+                        <td colSpan={7} className="px-3 pb-3">
+                          <AiAssessmentPanel requirement={requirement} />
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
@@ -525,6 +657,12 @@ export function ComplianceMatrixView({
                             {pageLabel(requirement.pageNumber)}
                           </span>
                         </div>
+                        <AiAssessmentToggle requirement={requirement} open={openAiIds.includes(requirement.id)} onToggle={() => toggleAi(requirement.id)} />
+                        {openAiIds.includes(requirement.id) && hasAssessment(requirement.aiAssessment) && (
+                          <div className="mt-2">
+                            <AiAssessmentPanel requirement={requirement} />
+                          </div>
+                        )}
                         <dl className="mt-3 grid grid-cols-3 gap-x-3 text-[12px]">
                           <div className="min-w-0">
                             <dt className="text-[11px] text-[#64748B]">Category</dt>

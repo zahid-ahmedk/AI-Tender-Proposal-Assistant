@@ -7,7 +7,8 @@ export type AppView =
   | 'checklist'
   | 'clarifications'
   | 'deadlines'
-  | 'register';
+  | 'register'
+  | 'evidence';
 
 export type ComplianceStatus =
   | 'compliant'
@@ -46,6 +47,25 @@ export interface DocumentSection {
   clauses: DocumentClause[];
 }
 
+/** A passage of the company's own evidence that the AI cited for a requirement. */
+export interface AiEvidenceItem {
+  title: string;
+  fileName: string;
+  pageNumber: number | null;
+  sectionRef: string | null;
+  quote: string;
+  validUntil: string | null;
+  expired: boolean;
+  expiresBeforeDeadline: boolean;
+}
+
+/** The AI's read-only suggestion (API mode). The status the team works with is `status`, not this. */
+export interface AiAssessmentInfo {
+  status: 'compliant' | 'partially_compliant' | 'non_compliant' | 'not_assessed' | 'needs_human_review';
+  rationale: string;
+  evidence: AiEvidenceItem[];
+}
+
 export interface RequirementItem {
   id: string;
   /** Backend status exactly as the server holds it (API mode only). The four screen statuses are a simplification of it. */
@@ -68,6 +88,7 @@ export interface RequirementItem {
   /** True once a person has set the status. Automated rescans must never overwrite it. */
   statusSetByHuman?: boolean;
   sourceQuote: string;
+  aiAssessment?: AiAssessmentInfo;
 }
 
 export type ChecklistStatus = 'missing' | 'in_progress' | 'ready' | 'not_applicable';

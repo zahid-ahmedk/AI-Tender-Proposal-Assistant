@@ -41,7 +41,8 @@ import { StatusCommentModal } from './components/StatusCommentModal';
 import { removeTenderById } from './utils/tenderActions';
 import { useDebouncedLocalStorage } from './hooks/useDebouncedLocalStorage';
 import { API_ENABLED, describeApiError } from './api/client';
-import { checklistApi, clarificationsApi, deadlinesApi, requirementsApi, signOffApi, tendersApi, workflowApi } from './api/endpoints';
+import { assessmentApi, checklistApi, clarificationsApi, deadlinesApi, requirementsApi, signOffApi, tendersApi, workflowApi } from './api/endpoints';
+import { summariseAssessment } from './api/evidence';
 import { diffChecklist, diffReferences } from './api/checklistDiff';
 import { diffClarifications, diffMilestones } from './api/workflowDiff';
 import { isUuid, statusChangeNeedsComment, toRequirementItem, toRequirementUpdate } from './api/adapters';
@@ -49,6 +50,7 @@ import {
   loadAllTenders,
   loadTenderRecord,
   runAnalysis,
+  runAssessment,
   runUploadPipeline,
   type PipelineProgress,
 } from './api/tenderLoader';
@@ -58,6 +60,8 @@ const importAnalyzer = () => import('./components/DocumentAnalyzerView');
 const DocumentAnalyzerView = lazy(() => importAnalyzer().then((m) => ({ default: m.DocumentAnalyzerView })));
 const importMatrix = () => import('./components/ComplianceMatrixView');
 const ComplianceMatrixView = lazy(() => importMatrix().then((m) => ({ default: m.ComplianceMatrixView })));
+const importEvidence = () => import('./components/EvidenceLibraryView');
+const EvidenceLibraryView = lazy(() => importEvidence().then((m) => ({ default: m.EvidenceLibraryView })));
 const importLibrary = () => import('./components/AnswerLibraryView');
 const AnswerLibraryView = lazy(() => importLibrary().then((m) => ({ default: m.AnswerLibraryView })));
 const importTeam = () => import('./components/TeamRulesView');
@@ -76,6 +80,7 @@ const VIEWS_WITHOUT_OWN_H1 = new Set<AppView>(['register', 'analyzer', 'checklis
 const PAGE_PRELOADERS = [
   importAnalyzer,
   importMatrix,
+  importEvidence,
   importLibrary,
   importTeam,
   importClarifications,
@@ -155,6 +160,8 @@ export default function App({ onSignOut, currentUser }: { onSignOut?: () => void
     pairs: Array<{ tenderId: string; reqId: string }>;
     patch: Partial<RequirementItem>;
   } | null>(null);
+  /** The tender whose requirements are being checked against company evidence, with the job's progress. */
+  const [assessing, setAssessing] = useState<{ tenderId: string; percent: number } | null>(null);
   const [tenderPendingDeletion, setTenderPendingDeletion] = useState<TenderRecord | null>(null);
   const [storageFull, setStorageFull] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -573,6 +580,32 @@ export default function App({ onSignOut, currentUser }: { onSignOut?: () => void
     );
   };
 
+  const handleRunAssessment = (tenderId: string) => {
+    if (!API_ENABLED || assessing) return;
+    setAssessing({ tenderId, percent: 0 });
+    runAssessment(tenderId, (percent) => setAssessing({ tenderId, percent }))
+      .then(() => reloadTender(tenderId))
+      .then(async () => {
+        try {
+          const summary = await assessmentApi.latest(tenderId);
+          pushToast(summariseAssessment(summary), 'success');
+          for (const warning of summary.warnings.slice(0, 2)) pushToast(warning, 'info');
+        } catch {
+          pushToast('Assessment finished.');
+        }
+      })
+      .catch((error) => {
+        const message = describeApiError(error);
+        pushToast(
+          error instanceof Error && 'code' in error && (error as { code?: string }).code === 'no_evidence'
+            ? `${message}. Add documents under Company Evidence first.`
+            : message,
+          'error'
+        );
+      })
+      .finally(() => setAssessing(null));
+  };
+
   const handleRescanAllTenders = () => {
     if (API_ENABLED) {
       pushToast('Risk rules are applied by the server analysis. Open a tender and choose Rescan.', 'info');
@@ -788,6 +821,10 @@ export default function App({ onSignOut, currentUser }: { onSignOut?: () => void
                 onBulkUpdateRequirements={handleBulkUpdateRequirements}
                 onInspectClause={handleInspectTender}
                 onExportCsv={handleExportMatrixCsv}
+                canAssess={API_ENABLED && mayManage}
+                assessing={assessing}
+                onRunAssessment={handleRunAssessment}
+                onOpenEvidence={() => setActiveView('evidence')}
               />
             )}
 
@@ -842,6 +879,10 @@ export default function App({ onSignOut, currentUser }: { onSignOut?: () => void
                 canManage={mayManage}
                 currentUserId={currentUser?.id}
               />
+            )}
+
+            {activeView === 'evidence' && (
+              <EvidenceLibraryView canManage={mayManage} onNotify={pushToast} onOpenMatrix={() => setActiveView('matrix')} />
             )}
 
             {activeView === 'library' && (

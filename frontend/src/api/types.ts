@@ -87,6 +87,25 @@ export interface ApiSourceRef {
   sourceText: string;
 }
 
+export interface ApiAiEvidence {
+  documentId: string;
+  fileName: string;
+  title: string;
+  pageNumber: number | null;
+  sectionRef: string | null;
+  quote: string;
+  validUntil: string | null;
+  expired: boolean;
+  expiresBeforeDeadline: boolean;
+}
+
+export interface ApiAiAssessment {
+  status: ApiComplianceStatus;
+  confidence: number | null;
+  rationale: string;
+  evidence: ApiAiEvidence[];
+}
+
 export interface ApiRequirement {
   id: string;
   reqCode: string;
@@ -109,6 +128,7 @@ export interface ApiRequirement {
   draftResponse: string;
   responseApproved: boolean;
   statusSetByHuman: boolean;
+  aiAssessment?: ApiAiAssessment;
 }
 
 export interface ApiRequirementUpdate {
@@ -238,6 +258,7 @@ export interface ApiDeadlines {
 export interface ApiAnalysisJob {
   id: string;
   tenderId: string;
+  kind?: 'extraction' | 'assessment';
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   stage: string;
   progress: number;
@@ -258,4 +279,49 @@ export interface ApiAnalysis {
   scope: { overview?: string; scopeOfWork?: string };
   stats: { requirementsSaved: number; droppedUnverified: number; droppedInvalid: number };
   warnings: string[];
+}
+
+export type ApiEvidenceType = 'certificate' | 'policy' | 'past_project' | 'financial' | 'insurance' | 'cv' | 'other';
+
+export interface ApiEvidence {
+  id: string;
+  title: string;
+  evidenceType: ApiEvidenceType;
+  fileName: string;
+  kind: 'pdf' | 'docx' | 'xlsx';
+  size: number;
+  pages: number | null;
+  processingStatus: 'uploaded' | 'extracting' | 'extracted' | 'failed';
+  errorCode: string | null;
+  errorMessage: string | null;
+  warnings: string[];
+  blockCount: number;
+  validUntil: string | null;
+  expired: boolean;
+  notes: string;
+  uploadedAt: string;
+}
+
+export interface ApiEvidenceUpdate {
+  title?: string;
+  evidenceType?: ApiEvidenceType;
+  validUntil?: string | null;
+  notes?: string;
+}
+
+export interface ApiAssessmentSummary {
+  jobId: string;
+  finishedAt: string;
+  provider: string;
+  model: string;
+  evidenceDocuments: number;
+  warnings: string[];
+  stats: {
+    assessed: number;
+    noEvidenceFound: number;
+    keptHumanDecision: number;
+    droppedUnverified: number;
+    droppedInvalid: number;
+    byStatus: Record<string, number>;
+  };
 }

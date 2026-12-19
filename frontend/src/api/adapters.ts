@@ -108,6 +108,24 @@ export function toRequirementItem(r: ApiRequirement, analysisRunning = false): R
     responseApproved: r.responseApproved,
     statusSetByHuman: r.statusSetByHuman,
     sourceQuote: r.sourceQuote || r.source.sourceText,
+    ...(r.aiAssessment
+      ? {
+          aiAssessment: {
+            status: r.aiAssessment.status,
+            rationale: r.aiAssessment.rationale ?? '',
+            evidence: (r.aiAssessment.evidence ?? []).map((e) => ({
+              title: e.title || e.fileName,
+              fileName: e.fileName,
+              pageNumber: e.pageNumber ?? null,
+              sectionRef: e.sectionRef ?? null,
+              quote: e.quote,
+              validUntil: e.validUntil ?? null,
+              expired: !!e.expired,
+              expiresBeforeDeadline: !!e.expiresBeforeDeadline,
+            })),
+          },
+        }
+      : {}),
   };
 }
 

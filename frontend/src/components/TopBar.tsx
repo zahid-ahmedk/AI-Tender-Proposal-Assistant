@@ -24,6 +24,7 @@ export const VIEW_LABELS: Record<AppView, string> = {
   clarifications: 'Clarifications',
   deadlines: 'Deadlines',
   register: 'Tender Register',
+  evidence: 'Company Evidence',
 };
 
 export function TopBar({

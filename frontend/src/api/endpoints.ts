@@ -2,6 +2,10 @@ import { request } from './client';
 import type {
   ApiAnalysis,
   ApiAnalysisJob,
+  ApiAssessmentSummary,
+  ApiEvidence,
+  ApiEvidenceType,
+  ApiEvidenceUpdate,
   ApiBlock,
   ApiChecklistItem,
   ApiChecklistItemUpdate,
@@ -101,4 +105,27 @@ export const signOffApi = {
   create: (tenderId: string, body: { note: string; openItems: number }) =>
     request<ApiReview>(`/tenders/${tenderId}/reviews/sign-off`, { method: 'POST', body }),
   revoke: (tenderId: string) => request<void>(`/tenders/${tenderId}/reviews/sign-off`, { method: 'DELETE' }),
+};
+
+export const evidenceApi = {
+  list: () => request<ApiList<ApiEvidence>>('/evidence'),
+  /** One file per call. Reading the text happens in the background, so poll `list` for the status. */
+  upload: (file: File, meta: { title?: string; evidenceType: ApiEvidenceType; validUntil?: string; notes?: string }) => {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    if (meta.title?.trim()) formData.append('title', meta.title.trim());
+    formData.append('evidenceType', meta.evidenceType);
+    if (meta.validUntil) formData.append('validUntil', meta.validUntil);
+    if (meta.notes?.trim()) formData.append('notes', meta.notes.trim());
+    return request<ApiEvidence>('/evidence', { method: 'POST', formData });
+  },
+  update: (id: string, body: ApiEvidenceUpdate) => request<ApiEvidence>(`/evidence/${id}`, { method: 'PATCH', body }),
+  /** The stored file and its extracted text are removed. */
+  remove: (id: string) => request<void>(`/evidence/${id}`, { method: 'DELETE' }),
+};
+
+export const assessmentApi = {
+  start: (tenderId: string) =>
+    request<{ jobId: string; status: string; stage: string; progress: number }>(`/tenders/${tenderId}/assess`, { method: 'POST' }),
+  latest: (tenderId: string) => request<ApiAssessmentSummary>(`/tenders/${tenderId}/assessment`),
 };

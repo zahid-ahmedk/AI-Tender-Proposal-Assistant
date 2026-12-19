@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Files,
   ShieldCheck,
+  FolderArchive,
   ChevronDown,
   ChevronLeft,
   LogOut,
@@ -66,6 +67,7 @@ const NAV_GROUPS: Array<{ id: string; label: string; items: NavItem[] }> = [
     id: 'resources',
     label: 'Resources & Settings',
     items: [
+      { id: 'evidence', label: 'Company Evidence', icon: FolderArchive },
       { id: 'library', label: 'Answer Library', icon: BookOpenCheck },
       { id: 'team', label: 'Team & Rules', icon: ShieldCheck },
     ],
